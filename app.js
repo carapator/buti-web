@@ -19,7 +19,7 @@ const AUTH_DOMAIN = '@butiteam.local';
 const MEMBERS = [
   'Carapa', 'Covenan', 'Mabalo', 'Razorremera',
   'Marta', 'Yate', 'Flowkinga',
-  'Moguissss', 'Eric', 'Samu'
+  'Moguissss', 'Eric', 'Samu', 'Mochibenson'
 ];
 
 const GAMES = [
@@ -41,7 +41,8 @@ const MEMBER_IMAGES = {
   'Flowkinga': '',
   'Moguissss': 'img/miembros/moguis.jpg',
   'Eric': '',
-  'Samu': ''
+  'Samu': '',
+  'Mochibenson': 'img/miembros/mochi.jpg' // Si tienes foto, pon 'img/miembros/mochibenson.jpg'
 };
 
 // === FOTOS DE LOS JUEGOS ===
