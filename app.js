@@ -1,26 +1,35 @@
-// === CONFIGURACIÓN DE SUPABASE ===
+// === CONFIGURACIÓN ===
 const SUPABASE_URL = 'https://jlkofgkjadwxuzysofel.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impsa29mZ2tqYWR3eHV6eXNvZmVsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NjkyMzAsImV4cCI6MjExNDI0NTIzMH0.EwoHrDp6Dv1t3r9eZRogAZPQl9jHx8lsKVCPaa1wJ0A';
 
-// Sesión persistente para siempre en localStorage (si no marcan recordar, se borra al cerrar pestaña)
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    storage: window.localStorage
-  }
+  auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage }
 });
 
-// === USUARIOS ADMIN Y DOMINIO INTERNO ===
 const ADMIN_USERS = ['Carapa'];
 const AUTH_DOMAIN = '@butiteam.local';
+const REMEMBER_KEY = 'buti_remember_user';
+const GUEST_KEY = 'buti_guest_mode';
 
-// === MIEMBROS (10) Y JUEGOS ===
 const MEMBERS = [
   'Carapa', 'Covenan', 'Mabalo', 'Razorremera',
   'Marta', 'Yate', 'Flowkinga',
   'Moguissss', 'Eric', 'Samu', 'Mochibenson'
 ];
+
+const MEMBER_IMAGES = {
+  'Carapa': 'img/miembros/carapa.JPG',
+  'Covenan': 'img/miembros/covenan.JPG',
+  'Mabalo': 'img/miembros/mabalo.JPG',
+  'Razorremera': 'img/miembros/javi.JPG',
+  'Marta': '',
+  'Yate': 'img/miembros/yate.jpg',
+  'Flowkinga': '',
+  'Moguissss': 'img/miembros/moguis.jpg',
+  'Eric': '',
+  'Samu': '',
+  'Mochibenson': 'img/miembros/mochi.jpg'
+};
 
 const GAMES = [
   'Valorant', 'TheFinals', 'Shift At Midnight', 'Rust', 'Rocket League', 'Repo', 'Raft', 'R6',
@@ -30,22 +39,6 @@ const GAMES = [
   'Bogos Binted', 'Big Walk', 'Battlefield 6', 'Backrooms Together', 'Arc Raiders'
 ];
 
-// === FOTOS DE LOS MIEMBROS ===
-const MEMBER_IMAGES = {
-  'Carapa': 'img/miembros/carapa.JPG',
-  'Covenan': 'img/miembros/covenan.JPG',
-  'Mabalo': 'img/miembros/mabalo.jpg',
-  'Razorremera': 'img/miembros/javi.JPG',
-  'Marta': '',
-  'Yate': 'img/miembros/yate.jpg',
-  'Flowkinga': '',
-  'Moguissss': 'img/miembros/moguis.jpg',
-  'Eric': '',
-  'Samu': '',
-  'Mochibenson': 'img/miembros/mochi.jpg' // Si tienes foto, pon 'img/miembros/mochibenson.jpg'
-};
-
-// === FOTOS DE LOS JUEGOS ===
 const GAME_IMAGES = {
   'Valorant': 'img/juegos/valorant.webp',
   'TheFinals': 'img/juegos/theFinals.webp',
@@ -80,67 +73,32 @@ const GAME_IMAGES = {
   'Arc Raiders': 'img/juegos/arcRaiders.webp'
 };
 
-let clips = [];
-let commentsByClip = {};
-let selectedGame = null;
-let feedIndex = 0;
-let currentUser = null;
-let isAdmin = false;
-let isLoading = true;
-let spinInterval = null;
-let confirmCallback = null;
+// === ESTADO ===
+const state = {
+  clips: [],
+  commentsByClip: {},
+  selectedGame: null,
+  feedIndex: 0,
+  user: null,
+  isAdmin: false,
+  isGuest: false,
+  loading: true,
+  spinTimer: null,
+  onConfirm: null,
+  swipedOnce: false
+};
 
-// === CONVERSIÓN USUARIO <-> EMAIL INTERNO ===
-function usernameToEmail(username) {
-  return username.trim().toLowerCase().replace(/\s+/g, '') + AUTH_DOMAIN;
-}
+const $ = (id) => document.getElementById(id);
+const isMobileViewport = () => window.matchMedia('(max-width: 780px)').matches;
 
-function emailToUsername(email) {
+// === HELPERS ===
+const usernameToEmail = (u) => u.trim().toLowerCase().replace(/\s+/g, '') + AUTH_DOMAIN;
+const emailToUsername = (email) => {
   if (!email) return null;
   const local = email.split('@')[0].toLowerCase();
-  const match = MEMBERS.find(m => m.toLowerCase().replace(/\s+/g, '') === local);
-  return match || local;
-}
-
-// === RECORDAR USUARIO Y CREDENCIALES EN ESTE DISPOSITIVO ===
-const REMEMBER_KEY = 'buti_remember_user';
-function applySavedCredentials() {
-  const saved = localStorage.getItem(REMEMBER_KEY);
-  if (saved) {
-    document.getElementById('gateUsername').value = saved;
-    document.getElementById('gateRemember').checked = true;
-  }
-}
-
-// Si el usuario NO marcó "Recordar sesión", cerrar sesión al cerrar la pestaña
-window.addEventListener('beforeunload', () => {
-  if (sessionStorage.getItem('buti_temp_session') === '1') {
-    db.auth.signOut();
-  }
-});
-
-// === UTILIDADES VISUALES ===
-function showToast(message, type = 'info') {
-  const container = document.getElementById('toastContainer');
-  const el = document.createElement('div');
-  const icon = type === 'success' ? '✅' : type === 'error' ? '⚠️' : 'ℹ️';
-  el.className = `toast ${type}`;
-  el.innerHTML = `<span>${icon}</span><span>${message}</span>`;
-  container.appendChild(el);
-  setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateX(20px)';
-    el.style.transition = 'all 0.25s ease';
-    setTimeout(() => el.remove(), 260);
-  }, 3200);
-}
-
-function openConfirm(title, message, onConfirm) {
-  document.getElementById('confirmTitle').textContent = title;
-  document.getElementById('confirmMessage').textContent = message;
-  confirmCallback = onConfirm;
-  document.getElementById('confirmModal').classList.remove('hidden');
-}
+  return MEMBERS.find(m => m.toLowerCase().replace(/\s+/g, '') === local) || local;
+};
+const totalVotes = (c) => (c.votes_jugada || 0) + (c.votes_fail || 0) + (c.votes_muerte || 0) + (c.votes_susto || 0);
 
 function getCategoryClass(cat) {
   const v = (cat || '').toLowerCase();
@@ -154,141 +112,141 @@ function getCategoryClass(cat) {
 function getAvatarHTML(name, sizeClass = 'avatar-sm') {
   const src = MEMBER_IMAGES[name];
   const initials = (name || '?').slice(0, 2).toUpperCase();
-  if (src) return `<img src="${src}" alt="${name}" class="avatar ${sizeClass}" loading="lazy" />`;
+  if (src) return `<img src="${src}" alt="${name}" class="avatar ${sizeClass}" loading="lazy" decoding="async" />`;
   return `<span class="avatar ${sizeClass} avatar-fallback" aria-hidden="true">${initials}</span>`;
 }
 
 function getEmbedUrl(url) {
-  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^\/]+)/);
-  if (driveMatch) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
-  const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([^&?\/]+)/);
-  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+  const drive = url.match(/drive\.google\.com\/file\/d\/([^\/]+)/);
+  if (drive) return `https://drive.google.com/file/d/${drive[1]}/preview`;
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([^&?\/]+)/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
   return url;
 }
 
-function emptyStateHTML(icon, title, subtitle, ctaHTML = '') {
-  return `
-    <div class="empty-state">
-      <span class="empty-state-icon">${icon}</span>
-      <h3>${title}</h3>
-      <p>${subtitle}</p>
-      ${ctaHTML}
-    </div>
-  `;
+function emptyStateHTML(icon, title, subtitle, cta = '') {
+  return `<div class="empty-state"><span class="empty-state-icon">${icon}</span><h3>${title}</h3><p>${subtitle}</p>${cta}</div>`;
 }
 
-function renderSkeletons() {
-  const cardSk = Array(4).fill('<div class="skeleton card-skeleton"></div>').join('');
-  ['rowRecent', 'rowValorant', 'rowFails'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = cardSk;
-  });
-  const sq = document.getElementById('gamesSquares');
-  if (sq) sq.innerHTML = Array(8).fill('<div class="skeleton game-skeleton"></div>').join('');
+function showToast(msg, type = 'info') {
+  const icon = type === 'success' ? '✅' : type === 'error' ? '⚠️' : 'ℹ️';
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+  $('toastContainer').appendChild(el);
+  const ttl = isMobileViewport() ? 2500 : 3200;
+  setTimeout(() => { el.remove(); }, ttl);
 }
 
-// === CARGAR DATOS DE SUPABASE ===
+function openConfirm(title, msg, callback) {
+  $('confirmTitle').textContent = title;
+  $('confirmMessage').textContent = msg;
+  state.onConfirm = callback;
+  $('confirmModal').classList.remove('hidden');
+}
+
+function closePlayerModal() {
+  $('playerModal').classList.add('hidden');
+  $('playerContainer').innerHTML = '';
+}
+
+function memberStats(name) {
+  const about = state.clips.filter(c => (c.subject || c.author) === name);
+  const uploaded = state.clips.filter(c => c.author === name);
+  return {
+    aboutCount: about.length,
+    uploadedCount: uploaded.length,
+    gods: about.reduce((s, c) => s + (c.votes_jugada || 0), 0),
+    bots: about.reduce((s, c) => s + (c.votes_fail || 0), 0),
+    clips: about
+  };
+}
+
+// === DATOS ===
 async function loadData() {
-  if (!currentUser) return;
-  if (isLoading) renderSkeletons();
-  const { data: clipsData, error: clipsErr } = await db
-    .from('clips')
-    .select('*')
-    .order('created_at', { ascending: false });
+  if (!state.user && !state.isGuest) return;
+  if (state.loading) {
+    const sk = Array(4).fill('<div class="skeleton card-skeleton"></div>').join('');
+    ['rowRecent', 'rowValorant', 'rowFails'].forEach(id => { $(id).innerHTML = sk; });
+    $('gamesSquares').innerHTML = Array(6).fill('<div class="skeleton game-skeleton"></div>').join('');
+  }
 
-  isLoading = false;
-  if (clipsErr) {
-    console.error('Error cargando clips:', clipsErr);
-    showToast('Error al cargar los clips desde Supabase', 'error');
+  const { data: clipsData, error } = await db.from('clips').select('*').order('created_at', { ascending: false });
+  state.loading = false;
+
+  if (error) {
+    showToast('Error al cargar los clips', 'error');
     return;
   }
 
-  const { data: commentsData } = await db
-    .from('comments')
-    .select('*')
-    .order('created_at', { ascending: true });
-
-  clips = clipsData || [];
-  commentsByClip = {};
+  const { data: commentsData } = await db.from('comments').select('*').order('created_at', { ascending: true });
+  state.clips = clipsData || [];
+  state.commentsByClip = {};
   (commentsData || []).forEach(c => {
-    if (!commentsByClip[c.clip_id]) commentsByClip[c.clip_id] = [];
-    commentsByClip[c.clip_id].push(c);
+    (state.commentsByClip[c.clip_id] ||= []).push(c);
   });
 
   renderAll();
 }
 
-function totalVotes(c) {
-  return (c.votes_jugada || 0) + (c.votes_fail || 0) + (c.votes_muerte || 0) + (c.votes_susto || 0);
-}
-
-// === INDICADOR DESLIZANTE DEL NAVBAR ===
+// === NAVEGACIÓN ===
 function updateNavPill() {
+  if (isMobileViewport()) return;
   const activeBtn = document.querySelector('.nav-btn.active');
-  const pill = document.getElementById('navPill');
+  const pill = $('navPill');
   if (!activeBtn || !pill) return;
   pill.style.width = `${activeBtn.offsetWidth}px`;
   pill.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
 }
 
 function switchView(viewName) {
-  const doSwitch = () => {
-    document.querySelectorAll('.nav-btn').forEach(b => {
-      const isAct = b.dataset.view === viewName;
-      b.classList.toggle('active', isAct);
-      b.setAttribute('aria-selected', isAct ? 'true' : 'false');
-    });
-    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    const target = document.getElementById(`view-${viewName}`);
-    if (target) target.classList.add('active');
-    if (viewName === 'games') {
-      selectedGame = null;
-      renderGames();
-      observeReveals();
-    }
-    updateNavPill();
-    document.getElementById('navLinks').classList.remove('open');
-    document.getElementById('menuToggle').setAttribute('aria-expanded', 'false');
-  };
-
-  if (document.startViewTransition) document.startViewTransition(doSwitch);
-  else doSwitch();
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    const active = b.dataset.view === viewName;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('.bottom-nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === viewName);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  $(`view-${viewName}`)?.classList.add('active');
+  if (viewName === 'games') { state.selectedGame = null; renderGames(); }
+  updateNavPill();
+  document.body.classList.remove('menu-open');
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-window.jumpToGame = (gameName) => {
+window.jumpToGame = (name) => {
   switchView('games');
-  selectedGame = gameName;
+  state.selectedGame = name;
   renderGames();
-  observeReveals();
 };
 
-// === RENDERIZADO PRINCIPAL ===
+// === RENDERIZADO ===
 function renderAll() {
   renderHome();
   renderGames();
   renderFeed();
   renderProfiles();
-  if (currentUser) updateMyProfileCard();
-  observeReveals();
+  updateMyProfileCard();
 }
 
 function clipCardHTML(c) {
   const thumb = GAME_IMAGES[c.game];
-  const catCls = getCategoryClass(c.category);
   const star = c.subject || c.author;
   return `
-    <article class="clip-card reveal" onclick="openPlayer('${c.id}')" tabindex="0" role="button" aria-label="Ver clip ${c.title}">
+    <article class="clip-card" onclick="openPlayer('${c.id}')" tabindex="0" role="button" aria-label="Ver clip ${c.title}">
       <div class="clip-thumb">
-        ${thumb ? `<img src="${thumb}" alt="${c.game}" loading="lazy" />` : ''}
+        ${thumb ? `<img src="${thumb}" alt="${c.game}" loading="lazy" decoding="async" />` : ''}
         <div class="clip-thumb-overlay"></div>
         <span class="clip-game-tag">${c.game}</span>
-        <span class="cat-chip ${catCls}">${c.category}</span>
+        <span class="cat-chip ${getCategoryClass(c.category)}">${c.category}</span>
         <div class="clip-play-btn"><span class="clip-play-circle">▶</span></div>
       </div>
       <div class="clip-body">
         <div class="clip-title">${c.title}</div>
         <div class="clip-meta">
-          <span class="member-badge" title="Protagonista">${getAvatarHTML(star, 'avatar-sm')} ${star}</span>
+          <span class="member-badge">${getAvatarHTML(star)} <span class="member-name-truncate">${star}</span></span>
           <span class="vote-count-pill">🔥 ${totalVotes(c)}</span>
         </div>
       </div>
@@ -297,36 +255,33 @@ function clipCardHTML(c) {
 }
 
 function renderHome() {
-  const hero = document.getElementById('heroBanner');
-  if (clips.length === 0) {
+  const addCta = state.isGuest ? '' : `<button class="btn-primary" onclick="openAddClipModal()">+ Añadir Clip</button>`;
+  const hero = $('heroBanner');
+
+  if (state.clips.length === 0) {
     hero.innerHTML = `
       <div class="hero-overlay"></div>
       <div class="hero-content">
         <span class="badge badge-glow">🎬 BUTI TEAM</span>
         <h1>El salón de la fama de vuestros clips</h1>
-        <p class="hero-meta">Sube el primer clip desde Google Drive o YouTube y estrenad la colección.</p>
-        <div class="hero-actions">
-          <button class="btn-primary" onclick="openAddClipModal()">+ Añadir primer clip</button>
-          <button class="btn-secondary" onclick="switchView('games')">Explorar juegos</button>
-        </div>
+        <p class="hero-meta">Todavía no hay clips subidos.</p>
+        <div class="hero-actions">${addCta}<button class="btn-secondary" onclick="switchView('games')">Explorar juegos</button></div>
       </div>
     `;
   } else {
-    const mvp = [...clips].sort((a, b) => totalVotes(b) - totalVotes(a))[0];
+    const mvp = [...state.clips].sort((a, b) => totalVotes(b) - totalVotes(a))[0];
     const bg = GAME_IMAGES[mvp.game];
     const star = mvp.subject || mvp.author;
     hero.innerHTML = `
-      ${bg ? `<img src="${bg}" alt="${mvp.game}" class="hero-bg" />` : ''}
+      ${bg ? `<img src="${bg}" alt="${mvp.game}" class="hero-bg" decoding="async" />` : ''}
       <div class="hero-overlay"></div>
       <div class="hero-content">
         <span class="badge badge-glow">🏆 MVP DE LA SEMANA</span>
         <h1>${mvp.title}</h1>
         <div class="hero-meta">
-          <span class="member-badge">${getAvatarHTML(star, 'avatar-sm')} <strong>${star}</strong></span>
-          <span>•</span>
-          <span>${mvp.game}</span>
-          <span>•</span>
-          <span>🔥 ${totalVotes(mvp)} votos</span>
+          <span class="member-badge">${getAvatarHTML(star)} <strong>${star}</strong></span>
+          <span>•</span><span>${mvp.game}</span>
+          <span>•</span><span>🔥 ${totalVotes(mvp)} votos</span>
         </div>
         <div class="hero-actions">
           <button class="btn-primary" onclick="openPlayer('${mvp.id}')">▶ Ver Clip</button>
@@ -336,110 +291,84 @@ function renderHome() {
     `;
   }
 
-  const addCta = `<button class="btn-primary" onclick="openAddClipModal()">+ Añadir Clip</button>`;
-  document.getElementById('rowRecent').innerHTML =
-    clips.slice(0, 10).map(clipCardHTML).join('') ||
+  $('rowRecent').innerHTML = state.clips.slice(0, 10).map(clipCardHTML).join('') ||
     emptyStateHTML('🎞️', 'Sin clips recientes', 'Aún no se ha subido ningún clip.', addCta);
-
-  document.getElementById('rowValorant').innerHTML =
-    clips.filter(c => c.game === 'Valorant').map(clipCardHTML).join('') ||
+  $('rowValorant').innerHTML = state.clips.filter(c => c.game === 'Valorant').map(clipCardHTML).join('') ||
     emptyStateHTML('🎯', 'Sin clips de Valorant', '¿Nadie se ha sacado un Ace todavía?', addCta);
-
-  document.getElementById('rowFails').innerHTML =
-    clips.filter(c => c.category === 'Bot' || c.category === 'Peor Fail' || c.category === 'Muerte más absurda').map(clipCardHTML).join('') ||
-    emptyStateHTML('🤖', 'Sin momentos Bot aún', 'Que no os dé vergüenza subir los fails.', addCta);
+  $('rowFails').innerHTML = state.clips.filter(c => ['Bot', 'Peor Fail', 'Muerte más absurda'].includes(c.category)).map(clipCardHTML).join('') ||
+    emptyStateHTML('🤖', 'Sin momentos Bot aún', 'Todavía no hay fails subidos.', addCta);
 }
 
 function renderGames() {
-  const catalog = document.getElementById('gamesCatalog');
-  const detail = document.getElementById('gameDetail');
-  document.getElementById('gamesCountLabel').textContent = `${GAMES.length} juegos en la biblioteca`;
+  const catalog = $('gamesCatalog');
+  const detail = $('gameDetail');
+  $('gamesCountLabel').textContent = `${GAMES.length} juegos en la biblioteca`;
 
-  if (!selectedGame) {
+  if (!state.selectedGame) {
     catalog.style.display = 'block';
     detail.style.display = 'none';
+    const mode = $('gameSortSelect').value;
+    const list = GAMES.map(name => ({ name, count: state.clips.filter(c => c.game === name).length }));
 
-    const sortMode = document.getElementById('gameSortSelect').value;
-    let gameList = GAMES.map(g => ({ name: g, count: clips.filter(c => c.game === g).length }));
+    if (mode === 'az') list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (mode === 'za') list.sort((a, b) => b.name.localeCompare(a.name));
+    else if (mode === 'most') list.sort((a, b) => b.count - a.count);
+    else if (mode === 'least') list.sort((a, b) => a.count - b.count);
 
-    if (sortMode === 'az') gameList.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sortMode === 'za') gameList.sort((a, b) => b.name.localeCompare(a.name));
-    else if (sortMode === 'most') gameList.sort((a, b) => b.count - a.count);
-    else if (sortMode === 'least') gameList.sort((a, b) => a.count - b.count);
-
-    document.getElementById('gamesSquares').innerHTML = gameList.map(g => {
-      const imgUrl = GAME_IMAGES[g.name];
-      return `
-        <div class="game-square reveal" onclick="openGame(decodeURIComponent('${encodeURIComponent(g.name)}'))" tabindex="0" role="button" aria-label="Abrir ${g.name}">
-          ${imgUrl ? `<img src="${imgUrl}" alt="${g.name}" class="game-square-bg" loading="lazy" />` : ''}
-          <div class="game-square-overlay"></div>
-          <div class="game-square-content">
-            <h3>${g.name}</h3>
-            <span class="pill-count">${g.count} ${g.count === 1 ? 'clip' : 'clips'}</span>
-          </div>
+    $('gamesSquares').innerHTML = list.map(g => `
+      <div class="game-square" onclick="openGame(decodeURIComponent('${encodeURIComponent(g.name)}'))" tabindex="0" role="button">
+        ${GAME_IMAGES[g.name] ? `<img src="${GAME_IMAGES[g.name]}" alt="${g.name}" class="game-square-bg" loading="lazy" decoding="async" />` : ''}
+        <div class="game-square-overlay"></div>
+        <div class="game-square-content">
+          <h3>${g.name}</h3>
+          <span class="pill-count">${g.count} ${g.count === 1 ? 'clip' : 'clips'}</span>
         </div>
-      `;
-    }).join('');
-  } else {
-    catalog.style.display = 'none';
-    detail.style.display = 'block';
-    document.getElementById('selectedGameTitle').textContent = selectedGame;
-    const bannerImg = document.getElementById('gameBannerImg');
-    if (GAME_IMAGES[selectedGame]) {
-      bannerImg.src = GAME_IMAGES[selectedGame];
-      bannerImg.style.display = 'block';
-    } else {
-      bannerImg.style.display = 'none';
-    }
-
-    let filtered = clips.filter(c => c.game === selectedGame);
-    document.getElementById('selectedGameCount').textContent = `${filtered.length} ${filtered.length === 1 ? 'clip' : 'clips'}`;
-    const sort = document.getElementById('sortSelect').value;
-
-    if (sort === 'oldest') filtered.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    else if (sort === 'votes') filtered.sort((a, b) => totalVotes(b) - totalVotes(a));
-    else if (sort === 'jugada') filtered.sort((a, b) => (b.votes_jugada || 0) - (a.votes_jugada || 0));
-    else if (sort === 'fail') filtered.sort((a, b) => (b.votes_fail || 0) - (a.votes_fail || 0));
-    else if (sort === 'comments') filtered.sort((a, b) => (commentsByClip[b.id]?.length || 0) - (commentsByClip[a.id]?.length || 0));
-
-    document.getElementById('gamesGrid').innerHTML =
-      filtered.map(clipCardHTML).join('') ||
-      emptyStateHTML(
-        '🎮',
-        `Aún no hay clips de ${selectedGame}`,
-        'Sé el primero en inaugurar la carpeta de este juego.',
-        `<button class="btn-primary" onclick="openAddClipModal()">+ Subir clip</button>`
-      );
+      </div>
+    `).join('');
+    return;
   }
+
+  catalog.style.display = 'none';
+  detail.style.display = 'block';
+  $('selectedGameTitle').textContent = state.selectedGame;
+  const bannerImg = $('gameBannerImg');
+  bannerImg.src = GAME_IMAGES[state.selectedGame] || '';
+  bannerImg.style.display = GAME_IMAGES[state.selectedGame] ? 'block' : 'none';
+
+  const filtered = state.clips.filter(c => c.game === state.selectedGame);
+  $('selectedGameCount').textContent = `${filtered.length} ${filtered.length === 1 ? 'clip' : 'clips'}`;
+  const sort = $('sortSelect').value;
+
+  if (sort === 'oldest') filtered.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  else if (sort === 'votes') filtered.sort((a, b) => totalVotes(b) - totalVotes(a));
+  else if (sort === 'jugada') filtered.sort((a, b) => (b.votes_jugada || 0) - (a.votes_jugada || 0));
+  else if (sort === 'fail') filtered.sort((a, b) => (b.votes_fail || 0) - (a.votes_fail || 0));
+  else if (sort === 'comments') filtered.sort((a, b) => (state.commentsByClip[b.id]?.length || 0) - (state.commentsByClip[a.id]?.length || 0));
+
+  const addCta = state.isGuest ? '' : `<button class="btn-primary" onclick="openAddClipModal()">+ Subir clip</button>`;
+  $('gamesGrid').innerHTML = filtered.map(clipCardHTML).join('') ||
+    emptyStateHTML('🎮', `Aún no hay clips de ${state.selectedGame}`, 'Todavía no se ha estrenado este juego.', addCta);
 }
 
-window.openGame = (gameName) => {
-  selectedGame = gameName;
+window.openGame = (name) => {
+  state.selectedGame = name;
   renderGames();
-  observeReveals();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 function renderFeed() {
-  const container = document.getElementById('feedContainer');
-  const counter = document.getElementById('feedCounter');
-  const preload = document.getElementById('feedPreload');
-  if (clips.length === 0) {
-    container.innerHTML = emptyStateHTML('📱', 'El Feed está vacío', 'Añade algún clip para empezar a hacer scroll.', `<button class="btn-primary" onclick="openAddClipModal()">+ Añadir Clip</button>`);
-    counter.textContent = '0 / 0';
+  const container = $('feedContainer');
+  if (state.clips.length === 0) {
+    container.innerHTML = emptyStateHTML('📱', 'El Feed está vacío', 'Aún no hay clips para mostrar.');
+    $('feedCounter').textContent = '0 / 0';
     return;
   }
-  if (feedIndex >= clips.length) feedIndex = 0;
-  if (feedIndex < 0) feedIndex = clips.length - 1;
-  const c = clips[feedIndex];
-  const next = clips[(feedIndex + 1) % clips.length];
+  state.feedIndex = (state.feedIndex + state.clips.length) % state.clips.length;
+  const c = state.clips[state.feedIndex];
+  const next = state.clips[(state.feedIndex + 1) % state.clips.length];
   const star = c.subject || c.author;
-  counter.textContent = `${feedIndex + 1} / ${clips.length}`;
 
-  container.classList.remove('feed-anim');
-  void container.offsetWidth;
-  container.classList.add('feed-anim');
-
+  $('feedCounter').textContent = `${state.feedIndex + 1} / ${state.clips.length}`;
   container.innerHTML = `
     <div class="feed-video-wrap">
       <iframe src="${getEmbedUrl(c.url)}" allowfullscreen allow="autoplay; encrypted-media"></iframe>
@@ -451,189 +380,190 @@ function renderFeed() {
           <span class="cat-chip ${getCategoryClass(c.category)}" style="position:static;">${c.category}</span>
         </div>
         <h2>${c.title}</h2>
-        <span class="member-badge">${getAvatarHTML(star, 'avatar-sm')} ${star} · Subido por ${c.author} · 🔥 ${totalVotes(c)} votos</span>
+        <span class="member-badge">${getAvatarHTML(star)} <span class="member-name-truncate">${star} · Subido por ${c.author} · 🔥 ${totalVotes(c)}</span></span>
       </div>
-      <button class="btn-primary" onclick="openPlayer('${c.id}')">💬 Votar y comentar</button>
+      <button class="btn-primary" onclick="openPlayer('${c.id}')">${state.isGuest ? '▶ Ver detalles' : '💬 Votar y comentar'}</button>
     </div>
   `;
-
-  if (preload && next && next.id !== c.id) {
-    preload.innerHTML = `<iframe src="${getEmbedUrl(next.url)}" tabindex="-1"></iframe>`;
+  if ($('feedPreload') && next && next.id !== c.id && !isMobileViewport()) {
+    $('feedPreload').innerHTML = `<iframe src="${getEmbedUrl(next.url)}" tabindex="-1"></iframe>`;
   }
 }
 
 function renderProfiles() {
-  const maxClips = Math.max(1, ...MEMBERS.map(m => clips.filter(c => (c.subject || c.author) === m).length));
-  document.getElementById('profilesGrid').innerHTML = MEMBERS.map(m => {
-    const starClips = clips.filter(c => (c.subject || c.author) === m);
-    const gods = starClips.reduce((s, c) => s + (c.votes_jugada || 0), 0);
-    const bots = starClips.reduce((s, c) => s + (c.votes_fail || 0), 0);
-    const pct = Math.round((starClips.length / maxClips) * 100);
+  const maxAbout = Math.max(1, ...MEMBERS.map(m => memberStats(m).aboutCount));
+  $('profilesGrid').innerHTML = MEMBERS.map(m => {
+    const s = memberStats(m);
+    const pct = Math.round((s.aboutCount / maxAbout) * 100);
     return `
-      <div class="profile-card reveal" onclick="openMemberClips('${m}')" tabindex="0" role="button" aria-label="Ver clips de ${m}">
+      <div class="profile-card" onclick="openMemberClips('${m}')" tabindex="0" role="button">
         <div class="avatar-ring">${getAvatarHTML(m, 'avatar-lg')}</div>
         <div class="profile-info">
           <h3>${m}</h3>
           <div class="profile-stats">
-            <span class="stat-pill">🎬 ${starClips.length}</span>
-            <span class="stat-pill" style="color:#4ade80">🔥 ${gods} God</span>
-            <span class="stat-pill" style="color:#f87171">🤖 ${bots} Bot</span>
+            <span class="stat-pill about">🎬 Sobre él: ${s.aboutCount}</span>
+            <span class="stat-pill uploaded">📤 Subidos: ${s.uploadedCount}</span>
+            <span class="stat-pill" style="color:#4ade80">🔥 ${s.gods} God</span>
+            <span class="stat-pill" style="color:#f87171">🤖 ${s.bots} Bot</span>
           </div>
-          <div class="activity-bar" title="Actividad relativa">
-            <div class="activity-fill" style="width:${pct}%"></div>
-          </div>
+          <div class="activity-bar"><div class="activity-fill" style="width:${pct}%"></div></div>
         </div>
       </div>
     `;
   }).join('');
 }
 
-window.openMemberClips = (memberName) => {
-  const starClips = clips.filter(c => (c.subject || c.author) === memberName);
-  document.getElementById('memberModalHeader').innerHTML = `
-    <div style="display:flex; align-items:center; gap:16px;">
-      <div class="avatar-ring">${getAvatarHTML(memberName, 'avatar-lg')}</div>
+window.openMemberClips = (name) => {
+  const s = memberStats(name);
+  $('memberModalHeader').innerHTML = `
+    <div style="display:flex; align-items:center; gap:14px;">
+      <div class="avatar-ring">${getAvatarHTML(name, 'avatar-lg')}</div>
       <div>
-        <h2 id="memberModalTitle">${memberName}</h2>
-        <p class="modal-sub">${starClips.length} ${starClips.length === 1 ? 'clip protagonizado' : 'clips protagonizados'}</p>
+        <h2 id="memberModalTitle">${name}</h2>
+        <p class="modal-sub">🎬 Sobre él: <strong>${s.aboutCount}</strong> · 📤 Subidos: <strong>${s.uploadedCount}</strong></p>
       </div>
     </div>
   `;
-  document.getElementById('memberModalGrid').innerHTML =
-    starClips.map(clipCardHTML).join('') ||
-    emptyStateHTML('🎬', `${memberName} no tiene clips todavía`, 'Cuando salga en alguno aparecerá aquí.');
-  document.getElementById('memberClipsModal').classList.remove('hidden');
-  observeReveals();
+  $('memberModalGrid').innerHTML = s.clips.map(clipCardHTML).join('') ||
+    emptyStateHTML('🎬', `${name} aún no sale en ningún clip`, 'Cuando aparezca en alguno saldrá aquí.');
+  $('memberClipsModal').classList.remove('hidden');
 };
 
 function updateMyProfileCard() {
-  if (!currentUser) return;
-  const starClips = clips.filter(c => (c.subject || c.author) === currentUser);
-  const uploaded = clips.filter(c => c.author === currentUser);
-  const gods = starClips.reduce((s, c) => s + (c.votes_jugada || 0), 0);
-  const bots = starClips.reduce((s, c) => s + (c.votes_fail || 0), 0);
-  document.getElementById('myProfileCard').innerHTML = `
-    <div class="avatar-ring">${getAvatarHTML(currentUser, 'avatar-lg')}</div>
+  if (state.isGuest) {
+    $('myProfileCard').innerHTML = `
+      <div class="profile-info">
+        <h3>Modo Invitado 👀</h3>
+        <p class="modal-sub">Solo tienes permiso para ver clips. Inicia sesión con tu usuario para subir, votar y comentar.</p>
+      </div>
+    `;
+    return;
+  }
+  if (!state.user) return;
+  const s = memberStats(state.user);
+  $('myProfileCard').innerHTML = `
+    <div class="avatar-ring">${getAvatarHTML(state.user, 'avatar-lg')}</div>
     <div class="profile-info">
-      <h3 style="margin-bottom:4px;">${currentUser} ${isAdmin ? '<span class="badge" style="margin:0; font-size:0.65rem;">ADMIN</span>' : ''}</h3>
-      <p style="font-size:0.85rem; color:var(--muted); margin-bottom:8px;">Subidos por ti: ${uploaded.length} · Protagonizados: ${starClips.length}</p>
-      <div class="profile-stats" style="margin:0;">
-        <span class="stat-pill" style="color:#4ade80">🔥 ${gods} God</span>
-        <span class="stat-pill" style="color:#f87171">🤖 ${bots} Bot</span>
+      <h3>${state.user} ${state.isAdmin ? '<span class="badge" style="margin:0; font-size:0.65rem;">ADMIN</span>' : ''}</h3>
+      <div class="profile-stats" style="margin:6px 0 0;">
+        <span class="stat-pill about">🎬 Sobre ti: ${s.aboutCount}</span>
+        <span class="stat-pill uploaded">📤 Subidos: ${s.uploadedCount}</span>
+        <span class="stat-pill" style="color:#4ade80">🔥 ${s.gods} God</span>
+        <span class="stat-pill" style="color:#f87171">🤖 ${s.bots} Bot</span>
       </div>
     </div>
   `;
 }
 
-// === ABRIR MODAL AÑADIR CLIP ===
+// === MODALES DE CLIPS ===
 window.openAddClipModal = () => {
-  const adminRow = document.getElementById('adminAuthorRow');
-  if (isAdmin) {
-    adminRow.style.display = 'grid';
-    document.getElementById('clipAuthorAdmin').value = currentUser;
-    document.getElementById('addModalSubtitle').textContent = 'Modo Admin: puedes subir el clip con el nombre de cualquier miembro';
-  } else {
-    adminRow.style.display = 'none';
-    document.getElementById('addModalSubtitle').textContent = `Subiendo como ${currentUser}`;
+  if (state.isGuest) {
+    showToast('Los invitados no pueden añadir clips', 'info');
+    return;
   }
-  document.getElementById('addModal').classList.remove('hidden');
+  $('adminAuthorRow').style.display = state.isAdmin ? 'grid' : 'none';
+  if (state.isAdmin) $('clipAuthorAdmin').value = state.user;
+  $('addModalSubtitle').textContent = state.isAdmin
+    ? 'Modo Admin: puedes subir el clip con el nombre de cualquier miembro'
+    : `Subiendo como ${state.user}`;
+  $('addModal').classList.remove('hidden');
 };
 
-// === ABRIR MODAL EDITAR CLIP (SOLO ADMIN) ===
 window.openEditClip = (id) => {
-  const c = clips.find(x => x.id === id);
-  if (!c || !isAdmin) return;
-  document.getElementById('editClipId').value = c.id;
-  document.getElementById('editTitle').value = c.title;
-  document.getElementById('editAuthor').value = c.author;
-  document.getElementById('editSubject').value = c.subject || c.author;
-  document.getElementById('editGame').value = c.game;
-  document.getElementById('editCategory').value = c.category;
-  document.getElementById('editUrl').value = c.url;
-  document.getElementById('playerModal').classList.add('hidden');
-  document.getElementById('editModal').classList.remove('hidden');
+  const c = state.clips.find(x => x.id === id);
+  if (!c || !state.isAdmin) return;
+  $('editClipId').value = c.id;
+  $('editTitle').value = c.title;
+  $('editAuthor').value = c.author;
+  $('editSubject').value = c.subject || c.author;
+  $('editGame').value = c.game;
+  $('editCategory').value = c.category;
+  $('editUrl').value = c.url;
+  closePlayerModal();
+  $('editModal').classList.remove('hidden');
 };
 
-// === MODAL REPRODUCTOR ===
 window.openPlayer = (id) => {
-  const c = clips.find(x => x.id === id);
+  const c = state.clips.find(x => x.id === id);
   if (!c) return;
-  const list = commentsByClip[id] || [];
+  const list = state.commentsByClip[id] || [];
   const star = c.subject || c.author;
+  const disabledAttr = state.isGuest ? 'disabled' : '';
 
-  document.getElementById('playerContainer').innerHTML = `
-    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+  $('playerContainer').innerHTML = `
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; padding-right:42px;">
       <span class="pill-count">${c.game}</span>
       <span class="cat-chip ${getCategoryClass(c.category)}" style="position:static;">${c.category}</span>
-      <span class="member-badge" style="color:var(--text-secondary); font-size:0.88rem;">${getAvatarHTML(star, 'avatar-sm')} <strong>${star}</strong></span>
-      <span style="color:var(--muted); font-size:0.82rem;">· Subido por ${c.author}</span>
+      <span class="member-badge" style="color:var(--text-secondary); font-size:0.86rem;">${getAvatarHTML(star)} <strong>${star}</strong></span>
+      <span style="color:var(--muted); font-size:0.8rem;">· Subido por ${c.author}</span>
     </div>
-    <h2 id="playerModalTitle" style="font-size:1.55rem; margin-bottom:8px;">${c.title}</h2>
-    ${isAdmin ? `
+    <h2 id="playerModalTitle" style="font-size:clamp(1.2rem, 4.5vw, 1.55rem); margin-bottom:8px;">${c.title}</h2>
+    ${state.isAdmin ? `
       <div class="action-row">
         <button class="btn-secondary" onclick="openEditClip('${c.id}')">✏️ Editar Clip</button>
         <button class="btn-add" onclick="deleteClip('${c.id}')">🗑️ Borrar Clip</button>
       </div>
     ` : ''}
     <div class="video-wrap"><iframe src="${getEmbedUrl(c.url)}" allowfullscreen allow="autoplay; encrypted-media"></iframe></div>
-    <p style="font-size:0.85rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">Votar categoría</p>
+    <p style="font-size:0.8rem; color:var(--muted); font-weight:600; text-transform:uppercase;">Votos</p>
     <div class="action-row">
-      <button class="chip" onclick="incrementField('${c.id}', 'votes_jugada', this)">🔥 God (${c.votes_jugada || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'votes_fail', this)">🤖 Bot (${c.votes_fail || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'votes_muerte', this)">🤡 Absurda (${c.votes_muerte || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'votes_susto', this)">😱 Susto (${c.votes_susto || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'votes_jugada')">🔥 God (${c.votes_jugada || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'votes_fail')">🤖 Bot (${c.votes_fail || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'votes_muerte')">🤡 Absurda (${c.votes_muerte || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'votes_susto')">😱 Susto (${c.votes_susto || 0})</button>
     </div>
-    <p style="font-size:0.85rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">Reacciones rápidas</p>
+    <p style="font-size:0.8rem; color:var(--muted); font-weight:600; text-transform:uppercase;">Reacciones</p>
     <div class="action-row">
-      <button class="chip" onclick="incrementField('${c.id}', 'react_f', this)">F (${c.react_f || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'react_skill', this)">Skill Issue (${c.react_skill || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'react_report', this)">Reportado (${c.react_report || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'react_lag', this)">Lag (${c.react_lag || 0})</button>
-      <button class="chip" onclick="incrementField('${c.id}', 'react_god', this)">GOD (${c.react_god || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'react_f')">F (${c.react_f || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'react_skill')">Skill Issue (${c.react_skill || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'react_report')">Reportado (${c.react_report || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'react_lag')">Lag (${c.react_lag || 0})</button>
+      <button class="chip" ${disabledAttr} onclick="incrementField('${c.id}', 'react_god')">GOD (${c.react_god || 0})</button>
     </div>
     <div class="comment-box">
       <h3>Comentarios (${list.length})</h3>
       <div class="comment-list">
         ${list.map(cm => `
           <div class="comment-item">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              ${getAvatarHTML(cm.author, 'avatar-sm')}
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
+              ${getAvatarHTML(cm.author)}
               <span class="cm-author">${cm.author}</span>
               ${cm.timestamp_sec ? `<span class="cm-time">${cm.timestamp_sec}</span>` : ''}
-              <span>${cm.body}</span>
+              <span style="word-break:break-word;">${cm.body}</span>
             </div>
-            ${isAdmin ? `<button class="chip" style="padding:4px 9px;" onclick="deleteComment('${cm.id}', '${c.id}')" aria-label="Borrar comentario">🗑️</button>` : ''}
+            ${state.isAdmin ? `<button class="chip" style="padding:4px 9px; flex:0 0 auto;" onclick="deleteComment('${cm.id}', '${c.id}')">🗑️</button>` : ''}
           </div>
-        `).join('') || '<p style="color:var(--muted); font-size:0.9rem;">Sin comentarios todavía. ¡Abre el melón!</p>'}
+        `).join('') || '<p style="color:var(--muted); font-size:0.9rem;">Sin comentarios todavía.</p>'}
       </div>
-      <form class="form-stack" onsubmit="addComment(event, '${c.id}')">
-        <p style="font-size:0.84rem; color:var(--muted);">Comentando como <strong style="color:var(--text)">${currentUser}</strong></p>
-        <div class="form-row">
-          <label for="cmTime">Segundo:</label>
-          <input id="cmTime" class="input-dark" placeholder="Opcional (ej: 0:15)" />
-        </div>
-        <div class="form-row">
-          <label for="cmBody">Comentario:</label>
-          <input id="cmBody" class="input-dark" placeholder="Escribe un comentario..." required />
-        </div>
-        <button class="btn-primary" type="submit">Comentar</button>
-      </form>
+      ${state.isGuest
+        ? `<p style="font-size:0.85rem; color:var(--muted);">Estás en modo invitado (solo lectura). Inicia sesión para votar o comentar.</p>`
+        : `
+          <form class="form-stack" onsubmit="addComment(event, '${c.id}')">
+            <div class="form-row">
+              <label for="cmTime">Segundo:</label>
+              <input id="cmTime" class="input-dark" placeholder="Opcional (ej: 0:15)" />
+            </div>
+            <div class="form-row">
+              <label for="cmBody">Comentario:</label>
+              <input id="cmBody" class="input-dark" placeholder="Escribe un comentario..." required />
+            </div>
+            <button class="btn-primary" type="submit">Comentar</button>
+          </form>
+        `
+      }
     </div>
   `;
-  document.getElementById('playerModal').classList.remove('hidden');
+  $('playerModal').classList.remove('hidden');
 };
 
-window.incrementField = async (id, field, btnEl) => {
-  const clip = clips.find(c => c.id === id);
+window.incrementField = async (id, field) => {
+  if (state.isGuest) return;
+  const clip = state.clips.find(c => c.id === id);
   if (!clip) return;
-  if (btnEl) {
-    btnEl.classList.remove('popped');
-    void btnEl.offsetWidth;
-    btnEl.classList.add('popped');
-  }
   const newVal = (clip[field] || 0) + 1;
   const { error } = await db.from('clips').update({ [field]: newVal }).eq('id', id);
   if (!error) {
+    navigator.vibrate?.(10);
     clip[field] = newVal;
     openPlayer(id);
     renderAll();
@@ -644,9 +574,10 @@ window.incrementField = async (id, field, btnEl) => {
 
 window.addComment = async (e, clipId) => {
   e.preventDefault();
-  const timestamp_sec = document.getElementById('cmTime').value.trim();
-  const body = document.getElementById('cmBody').value.trim();
-  const { error } = await db.from('comments').insert([{ clip_id: clipId, author: currentUser, timestamp_sec, body }]);
+  if (state.isGuest) return;
+  const timestamp_sec = $('cmTime').value.trim();
+  const body = $('cmBody').value.trim();
+  const { error } = await db.from('comments').insert([{ clip_id: clipId, author: state.user, timestamp_sec, body }]);
   if (!error) {
     showToast('Comentario añadido', 'success');
     await loadData();
@@ -656,11 +587,11 @@ window.addComment = async (e, clipId) => {
   }
 };
 
-window.deleteClip = async (id) => {
-  openConfirm('¿Borrar este clip?', 'El clip y sus votos se eliminarán de forma permanente.', async () => {
+window.deleteClip = (id) => {
+  openConfirm('¿Borrar este clip?', 'Se eliminará permanentemente.', async () => {
     const { error } = await db.from('clips').delete().eq('id', id);
     if (!error) {
-      document.getElementById('playerModal').classList.add('hidden');
+      closePlayerModal();
       showToast('Clip eliminado', 'success');
       await loadData();
     } else {
@@ -669,8 +600,8 @@ window.deleteClip = async (id) => {
   });
 };
 
-window.deleteComment = async (commentId, clipId) => {
-  openConfirm('¿Borrar comentario?', 'Se eliminará este comentario permanentemente.', async () => {
+window.deleteComment = (commentId, clipId) => {
+  openConfirm('¿Borrar comentario?', 'Se eliminará permanentemente.', async () => {
     const { error } = await db.from('comments').delete().eq('id', commentId);
     if (!error) {
       showToast('Comentario eliminado', 'success');
@@ -682,96 +613,98 @@ window.deleteComment = async (commentId, clipId) => {
   });
 };
 
-// === CONTROL DE ACCESO (GATE) ===
+// === SESIÓN / INVITADO ===
 async function applySessionUI() {
   const { data: { session } } = await db.auth.getSession();
-  const gate = document.getElementById('authGate');
-  const shell = document.getElementById('appShell');
+  const gate = $('authGate');
+  const shell = $('appShell');
+  const addBtn = $('openAddModal');
+  const accBtn = $('openAccountModal');
+  const viewMyBtn = $('viewMyClipsBtn');
 
-  if (session && session.user) {
-    currentUser = emailToUsername(session.user.email);
-    isAdmin = ADMIN_USERS.map(u => u.toLowerCase()).includes((currentUser || '').toLowerCase());
+  accBtn.classList.remove('btn-admin-active', 'btn-user-active', 'btn-guest-active');
+
+  if (session?.user) {
+    localStorage.removeItem(GUEST_KEY);
+    state.isGuest = false;
+    state.user = emailToUsername(session.user.email);
+    state.isAdmin = ADMIN_USERS.some(u => u.toLowerCase() === (state.user || '').toLowerCase());
 
     gate.classList.add('hidden');
     shell.classList.remove('hidden');
+    addBtn.classList.remove('hidden');
+    viewMyBtn.classList.remove('hidden');
 
-    const btn = document.getElementById('openAccountModal');
-    const icon = document.getElementById('accountNavIcon');
-    const text = document.getElementById('accountNavText');
-    btn.classList.remove('btn-admin-active', 'btn-user-active');
-    btn.classList.add(isAdmin ? 'btn-admin-active' : 'btn-user-active');
-    icon.textContent = isAdmin ? '🛡️' : '👤';
-    text.textContent = currentUser;
-    document.getElementById('accountModalTitle').textContent = `Hola, ${currentUser}`;
-    document.getElementById('accountModalSub').textContent = isAdmin ? 'Tienes permisos de administrador' : 'Sesión activa en Buti Team';
+    accBtn.classList.add(state.isAdmin ? 'btn-admin-active' : 'btn-user-active');
+    $('accountNavIcon').textContent = state.isAdmin ? '🛡️' : '👤';
+    $('accountNavText').textContent = state.user;
+    $('accountModalTitle').textContent = `Hola, ${state.user}`;
+    $('accountModalSub').textContent = state.isAdmin ? 'Tienes permisos de administrador' : 'Sesión activa en Buti Team';
+    $('logoutBtn').textContent = 'Cerrar sesión';
+
+    updateNavPill();
+    await loadData();
+  } else if (localStorage.getItem(GUEST_KEY) === '1') {
+    state.isGuest = true;
+    state.user = null;
+    state.isAdmin = false;
+
+    gate.classList.add('hidden');
+    shell.classList.remove('hidden');
+    addBtn.classList.add('hidden');
+    viewMyBtn.classList.add('hidden');
+
+    accBtn.classList.add('btn-guest-active');
+    $('accountNavIcon').textContent = '👀';
+    $('accountNavText').textContent = 'Invitado';
+    $('accountModalTitle').textContent = 'Modo Invitado';
+    $('accountModalSub').textContent = 'Solo lectura: no puedes añadir clips';
+    $('logoutBtn').textContent = 'Iniciar sesión';
 
     updateNavPill();
     await loadData();
   } else {
-    currentUser = null;
-    isAdmin = false;
+    state.isGuest = false;
+    state.user = null;
+    state.isAdmin = false;
     shell.classList.add('hidden');
     gate.classList.remove('hidden');
-    applySavedCredentials();
+    const saved = localStorage.getItem(REMEMBER_KEY);
+    if (saved) $('gateUsername').value = saved;
   }
 }
 
-// === ANIMACIONES DE ENTRADA ===
-function observeReveals() {
-  const els = document.querySelectorAll('.reveal:not(.in-view)');
-  if (!('IntersectionObserver' in window)) {
-    els.forEach(e => e.classList.add('in-view'));
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((entry, idx) => {
-      if (entry.isIntersecting) {
-        setTimeout(() => entry.target.classList.add('in-view'), Math.min(idx * 40, 240));
-        io.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.08 });
-  els.forEach(e => io.observe(e));
-}
+window.addEventListener('beforeunload', () => {
+  if (sessionStorage.getItem('buti_temp_session') === '1') db.auth.signOut();
+});
 
 // === INICIALIZACIÓN ===
 function init() {
-  document.getElementById('footerYear').textContent = new Date().getFullYear();
+  $('footerYear').textContent = new Date().getFullYear();
 
-  const membersOptions = MEMBERS.map(m => `<option>${m}</option>`).join('');
-  const gamesOptions = GAMES.map(g => `<option>${g}</option>`).join('');
+  const membersOpts = MEMBERS.map(m => `<option>${m}</option>`).join('');
+  const gamesOpts = GAMES.map(g => `<option>${g}</option>`).join('');
 
-  document.getElementById('clipAuthorAdmin').innerHTML = membersOptions;
-  document.getElementById('clipSubject').innerHTML = membersOptions;
-  document.getElementById('clipGame').innerHTML = gamesOptions;
-  document.getElementById('editAuthor').innerHTML = membersOptions;
-  document.getElementById('editSubject').innerHTML = membersOptions;
-  document.getElementById('editGame').innerHTML = gamesOptions;
-  document.getElementById('rouletteGame').innerHTML += gamesOptions;
-  document.getElementById('rouletteAuthor').innerHTML += membersOptions;
+  ['clipAuthorAdmin', 'clipSubject', 'editAuthor', 'editSubject'].forEach(id => { $(id).innerHTML = membersOpts; });
+  ['clipGame', 'editGame'].forEach(id => { $(id).innerHTML = gamesOpts; });
+  $('rouletteGame').innerHTML += gamesOpts;
+  $('rouletteAuthor').innerHTML += membersOpts;
 
-  // Login desde la pantalla de bloqueo
-  document.getElementById('gateLoginForm').addEventListener('submit', async (e) => {
+  // Login usuario
+  $('gateLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = document.getElementById('gateLoginBtn');
-    const orig = btn.innerHTML;
-    btn.innerHTML = `<span class="spinner"></span> Entrando...`;
+    const btn = $('gateLoginBtn');
     btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Entrando...`;
 
-    const username = document.getElementById('gateUsername').value.trim();
-    const password = document.getElementById('gatePassword').value;
-    const remember = document.getElementById('gateRemember').checked;
-    const email = usernameToEmail(username);
+    const username = $('gateUsername').value.trim();
+    const password = $('gatePassword').value;
+    const remember = $('gateRemember').checked;
+    const { error } = await db.auth.signInWithPassword({ email: usernameToEmail(username), password });
 
-    const { error } = await db.auth.signInWithPassword({ email, password });
-
-    btn.innerHTML = orig;
     btn.disabled = false;
-
-    if (error) {
-      showToast('Usuario o contraseña incorrectos', 'error');
-      return;
-    }
+    btn.textContent = 'Entrar';
+    if (error) return showToast('Usuario o contraseña incorrectos', 'error');
 
     if (remember) {
       localStorage.setItem(REMEMBER_KEY, username);
@@ -780,183 +713,205 @@ function init() {
       localStorage.removeItem(REMEMBER_KEY);
       sessionStorage.setItem('buti_temp_session', '1');
     }
-
     e.target.reset();
     await applySessionUI();
-    showToast(`¡Bienvenido, ${currentUser}!`, 'success');
+    showToast(`¡Bienvenido, ${state.user}!`, 'success');
   });
 
-  window.addEventListener('scroll', () => {
-    document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 12);
-  }, { passive: true });
+  // Login invitado
+  $('guestLoginBtn').addEventListener('click', async () => {
+    localStorage.setItem(GUEST_KEY, '1');
+    await applySessionUI();
+    showToast('Has entrado como Invitado (solo lectura)', 'info');
+  });
+
+  // Navbar y vistas (desktop + bottom nav móvil)
+  window.addEventListener('scroll', () => $('navbar').classList.toggle('scrolled', window.scrollY > 12), { passive: true });
   window.addEventListener('resize', updateNavPill);
-
-  document.getElementById('brandHome').addEventListener('click', (e) => { e.preventDefault(); switchView('home'); });
-  document.getElementById('menuToggle').addEventListener('click', (e) => {
-    const nav = document.getElementById('navLinks');
-    const isOpen = nav.classList.toggle('open');
-    e.currentTarget.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-  });
-
-  document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
-  document.querySelectorAll('[data-go-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.goView)));
-
-  document.querySelectorAll('.carousel-arrow').forEach(arrow => {
-    arrow.addEventListener('click', () => {
-      const target = document.getElementById(arrow.dataset.target);
-      if (target) target.scrollBy({ left: (arrow.classList.contains('left') ? -1 : 1) * 320, behavior: 'smooth' });
+  $('brandHome').addEventListener('click', (e) => { e.preventDefault(); switchView('home'); });
+  document.querySelectorAll('.nav-btn, .bottom-nav-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      navigator.vibrate?.(6);
+      switchView(b.dataset.view);
     });
   });
+  document.querySelectorAll('[data-go-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.goView)));
 
-  document.getElementById('gameSortSelect').addEventListener('change', () => { renderGames(); observeReveals(); });
-  document.getElementById('sortSelect').addEventListener('change', () => { renderGames(); observeReveals(); });
-  document.getElementById('backToGames').addEventListener('click', () => { selectedGame = null; renderGames(); observeReveals(); });
+  // Carruseles y juegos
+  document.querySelectorAll('.carousel-arrow').forEach(a => {
+    a.addEventListener('click', () => {
+      $(a.dataset.target)?.scrollBy({ left: (a.classList.contains('left') ? -1 : 1) * 320, behavior: 'smooth' });
+    });
+  });
+  $('gameSortSelect').addEventListener('change', renderGames);
+  $('sortSelect').addEventListener('change', renderGames);
+  $('backToGames').addEventListener('click', () => { state.selectedGame = null; renderGames(); });
 
-  document.getElementById('feedPrev').addEventListener('click', () => { feedIndex--; renderFeed(); });
-  document.getElementById('feedNext').addEventListener('click', () => { feedIndex++; renderFeed(); });
+  // Feed, swipe móvil y vibración háptica
+  const changeFeed = (delta) => {
+    state.feedIndex += delta;
+    navigator.vibrate?.(10);
+    if (!state.swipedOnce) {
+      state.swipedOnce = true;
+      $('feedSwipeHint')?.classList.add('dismissed');
+    }
+    renderFeed();
+  };
+  $('feedPrev').addEventListener('click', () => changeFeed(-1));
+  $('feedNext').addEventListener('click', () => changeFeed(1));
 
-  let touchStartX = 0;
-  const feedEl = document.getElementById('feedContainer');
-  feedEl.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
-  feedEl.addEventListener('touchend', (e) => {
-    const diff = e.changedTouches[0].screenX - touchStartX;
-    if (Math.abs(diff) > 55) { feedIndex += diff < 0 ? 1 : -1; renderFeed(); }
+  let touchX = 0;
+  let touchY = 0;
+  $('feedContainer').addEventListener('touchstart', (e) => {
+    touchX = e.changedTouches[0].screenX;
+    touchY = e.changedTouches[0].screenY;
+  }, { passive: true });
+  $('feedContainer').addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].screenX - touchX;
+    const dy = e.changedTouches[0].screenY - touchY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+      changeFeed(dx < 0 ? 1 : -1);
+    }
   }, { passive: true });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      document.querySelectorAll('.modal:not(.hidden)').forEach(m => m.classList.add('hidden'));
+      document.querySelectorAll('.modal:not(.hidden)').forEach(m => m.id === 'playerModal' ? closePlayerModal() : m.classList.add('hidden'));
       return;
     }
-    if (!document.getElementById('view-feed').classList.contains('active')) return;
-    if (document.querySelector('.modal:not(.hidden)')) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { feedIndex++; renderFeed(); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { feedIndex--; renderFeed(); }
+    if (!$('view-feed').classList.contains('active') || document.querySelector('.modal:not(.hidden)')) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeFeed(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') changeFeed(-1);
   });
 
-  document.getElementById('spinBtn').addEventListener('click', () => {
-    const g = document.getElementById('rouletteGame').value;
-    const a = document.getElementById('rouletteAuthor').value;
-    const pool = clips.filter(c => (g === 'ALL' || c.game === g) && (a === 'ALL' || (c.subject || c.author) === a));
-    const display = document.getElementById('rouletteResult');
+  // Scroll automático del input cuando aparece el teclado virtual en móvil
+  document.addEventListener('focusin', (e) => {
+    if (isMobileViewport() && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+      setTimeout(() => e.target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 260);
+    }
+  });
+
+  // Ruleta
+  $('spinBtn').addEventListener('click', () => {
+    const g = $('rouletteGame').value;
+    const a = $('rouletteAuthor').value;
+    const pool = state.clips.filter(c => (g === 'ALL' || c.game === g) && (a === 'ALL' || (c.subject || c.author) === a));
+    const display = $('rouletteResult');
     if (pool.length === 0) {
       display.classList.remove('winner');
       display.innerHTML = `<div class="roulette-placeholder"><span>😕</span><p>No hay clips con esos filtros.</p></div>`;
       return;
     }
-    if (spinInterval) clearInterval(spinInterval);
+    clearInterval(state.spinTimer);
     display.classList.remove('winner');
+    navigator.vibrate?.(12);
     let ticks = 0;
-    spinInterval = setInterval(() => {
+    state.spinTimer = setInterval(() => {
       const rnd = pool[Math.floor(Math.random() * pool.length)];
       display.innerHTML = `<div class="roulette-spinning-text">🎲 ${rnd.title}</div>`;
-      if (++ticks >= 16) {
-        clearInterval(spinInterval);
-        const winner = pool[Math.floor(Math.random() * pool.length)];
-        const star = winner.subject || winner.author;
+      if (++ticks >= 14) {
+        clearInterval(state.spinTimer);
+        const w = pool[Math.floor(Math.random() * pool.length)];
         display.classList.add('winner');
+        navigator.vibrate?.([15, 40, 20]);
         display.innerHTML = `
           <span class="badge badge-glow">🎉 ¡HA TOCADO!</span>
-          <h3 style="font-size:1.4rem; margin:6px 0 8px;">${winner.title}</h3>
-          <p style="color:var(--muted); margin-bottom:16px;">${winner.game} · ${star}</p>
-          <button class="btn-primary" onclick="openPlayer('${winner.id}')">▶ Reproducir ahora</button>
+          <h3 class="roulette-winner-title">${w.title}</h3>
+          <p style="color:var(--muted); margin-bottom:14px;">${w.game} · ${w.subject || w.author}</p>
+          <button class="btn-primary" onclick="openPlayer('${w.id}')">▶ Reproducir ahora</button>
         `;
       }
     }, 85);
   });
 
-  const bindModalClose = (modalId, closeBtnId) => {
-    const modal = document.getElementById(modalId);
-    if (closeBtnId) document.getElementById(closeBtnId).addEventListener('click', () => modal.classList.add('hidden'));
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+  // Modales
+  const bindClose = (id, btnId) => {
+    const m = $(id);
+    const close = () => id === 'playerModal' ? closePlayerModal() : m.classList.add('hidden');
+    if (btnId) $(btnId).addEventListener('click', close);
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
   };
+  $('openAddModal').addEventListener('click', openAddClipModal);
+  $('openAccountModal').addEventListener('click', () => $('accountModal').classList.remove('hidden'));
+  bindClose('addModal', 'closeAdd');
+  bindClose('editModal', 'closeEdit');
+  bindClose('playerModal', 'closePlayer');
+  bindClose('accountModal', 'closeAccount');
+  bindClose('memberClipsModal', 'closeMemberModal');
+  bindClose('confirmModal', 'confirmCancel');
 
-  document.getElementById('openAddModal').addEventListener('click', openAddClipModal);
-  document.getElementById('openAccountModal').addEventListener('click', () => document.getElementById('accountModal').classList.remove('hidden'));
-  bindModalClose('addModal', 'closeAdd');
-  bindModalClose('editModal', 'closeEdit');
-  bindModalClose('playerModal', 'closePlayer');
-  bindModalClose('accountModal', 'closeAccount');
-  bindModalClose('memberClipsModal', 'closeMemberModal');
-  bindModalClose('confirmModal', 'confirmCancel');
-
-  document.getElementById('viewMyClipsBtn').addEventListener('click', () => {
-    if (!currentUser) return;
-    document.getElementById('accountModal').classList.add('hidden');
-    openMemberClips(currentUser);
+  $('viewMyClipsBtn').addEventListener('click', () => {
+    if (!state.user) return;
+    $('accountModal').classList.add('hidden');
+    openMemberClips(state.user);
   });
 
-  document.getElementById('logoutBtn').addEventListener('click', async () => {
+  $('logoutBtn').addEventListener('click', async () => {
+    localStorage.removeItem(GUEST_KEY);
     sessionStorage.removeItem('buti_temp_session');
-    await db.auth.signOut();
-    document.getElementById('accountModal').classList.add('hidden');
+    if (!state.isGuest) await db.auth.signOut();
+    $('accountModal').classList.add('hidden');
     await applySessionUI();
-    showToast('Sesión cerrada', 'info');
   });
 
-  document.getElementById('confirmOk').addEventListener('click', async () => {
-    document.getElementById('confirmModal').classList.add('hidden');
-    if (confirmCallback) { await confirmCallback(); confirmCallback = null; }
+  $('confirmOk').addEventListener('click', async () => {
+    $('confirmModal').classList.add('hidden');
+    if (state.onConfirm) { await state.onConfirm(); state.onConfirm = null; }
   });
 
-  // Subir nuevo clip
-  document.getElementById('addClipForm').addEventListener('submit', async (e) => {
+  // Guardar nuevo clip
+  $('addClipForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = document.getElementById('saveClipBtn');
-    const orig = btn.innerHTML;
-    btn.innerHTML = `<span class="spinner"></span> Guardando...`;
+    if (state.isGuest) return;
+    const btn = $('saveClipBtn');
     btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Guardando...`;
 
-    const chosenAuthor = isAdmin ? document.getElementById('clipAuthorAdmin').value : currentUser;
     const newClip = {
-      title: document.getElementById('clipTitle').value.trim(),
-      author: chosenAuthor,
-      subject: document.getElementById('clipSubject').value,
-      game: document.getElementById('clipGame').value,
-      category: document.getElementById('clipCategory').value,
-      url: document.getElementById('clipUrl').value.trim()
+      title: $('clipTitle').value.trim(),
+      author: state.isAdmin ? $('clipAuthorAdmin').value : state.user,
+      subject: $('clipSubject').value,
+      game: $('clipGame').value,
+      category: $('clipCategory').value,
+      url: $('clipUrl').value.trim()
     };
     const { error } = await db.from('clips').insert([newClip]);
-
-    btn.innerHTML = orig;
     btn.disabled = false;
+    btn.textContent = 'Guardar Clip';
 
     if (!error) {
       e.target.reset();
-      document.getElementById('addModal').classList.add('hidden');
-      showToast('¡Clip añadido correctamente!', 'success');
+      $('addModal').classList.add('hidden');
+      showToast('¡Clip añadido!', 'success');
       await loadData();
     } else {
-      showToast('Error al guardar el clip.', 'error');
+      showToast('Error al guardar el clip', 'error');
     }
   });
 
-  // Guardar edición de clip (solo Admin)
-  document.getElementById('editClipForm').addEventListener('submit', async (e) => {
+  // Guardar edición (Admin)
+  $('editClipForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!isAdmin) return;
-    const btn = document.getElementById('saveEditBtn');
-    const orig = btn.innerHTML;
-    btn.innerHTML = `<span class="spinner"></span> Guardando...`;
+    if (!state.isAdmin) return;
+    const btn = $('saveEditBtn');
     btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Guardando...`;
 
-    const id = document.getElementById('editClipId').value;
     const updates = {
-      title: document.getElementById('editTitle').value.trim(),
-      author: document.getElementById('editAuthor').value,
-      subject: document.getElementById('editSubject').value,
-      game: document.getElementById('editGame').value,
-      category: document.getElementById('editCategory').value,
-      url: document.getElementById('editUrl').value.trim()
+      title: $('editTitle').value.trim(),
+      author: $('editAuthor').value,
+      subject: $('editSubject').value,
+      game: $('editGame').value,
+      category: $('editCategory').value,
+      url: $('editUrl').value.trim()
     };
-    const { error } = await db.from('clips').update(updates).eq('id', id);
-
-    btn.innerHTML = orig;
+    const { error } = await db.from('clips').update(updates).eq('id', $('editClipId').value);
     btn.disabled = false;
+    btn.textContent = 'Guardar cambios';
 
     if (!error) {
-      document.getElementById('editModal').classList.add('hidden');
-      showToast('Clip actualizado correctamente', 'success');
+      $('editModal').classList.add('hidden');
+      showToast('Clip actualizado', 'success');
       await loadData();
     } else {
       showToast('Error al actualizar el clip', 'error');
