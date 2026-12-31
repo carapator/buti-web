@@ -576,6 +576,7 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
 .avatar-lg { width: 76px; height: 76px; font-size: 1.5rem; }
 .avatar-sm { width: 24px; height: 24px; font-size: 0.65rem; border-width: 1px; flex-shrink: 0; }
 .avatar-fallback { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; color: var(--accent); }
+.avatar-others { background: var(--purple-soft); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.45); font-size: 0.78rem; }
 
 .profile-info { flex: 1; min-width: 0; }
 .profile-info h3 { font-size: 1.2rem; margin-bottom: 8px; }
@@ -658,6 +659,18 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
 }
 
 @media (max-width: 780px) {
+  /* Fix login móvil: que siempre se vea y se pueda hacer scroll al botón de invitado */
+  .auth-gate {
+    align-items: flex-start;
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  .auth-card {
+    max-height: none;
+    overflow: visible;
+    margin: auto 0;
+  }
+
   /* Bottom Nav activa y navbar compacta */
   .bottom-nav { display: grid; }
   .nav-links, .menu-toggle { display: none !important; }
@@ -672,6 +685,8 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   .brand-icon { width: 22px; height: 22px; }
   .btn-label { display: none; }
   #openAccountModal { width: 44px; padding: 0; }
+  #openAccountModal.btn-guest-active { width: auto; padding: 0 12px; }
+  #openAccountModal.btn-guest-active .btn-label { display: inline; font-size: 0.8rem; }
   .btn-add-label { display: none; }
   #openAddModal { width: 44px; padding: 0; }
 
