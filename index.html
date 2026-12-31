@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎬 BUTI TEAM — Clip Hub</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- PANTALLA DE LOGIN OBLIGATORIA -->
+  <div id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="4" />
+          <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none" />
+        </svg>
+        <span>BUTI<span class="brand-accent">TEAM</span></span>
+      </div>
+      <h1>Acceso privado</h1>
+      <p class="auth-sub">Inicia sesión con tu nombre de usuario para entrar al salón de la fama de clips.</p>
+
+      <form id="gateLoginForm" class="form-stack" autocomplete="on">
+        <div class="form-group">
+          <label for="gateUsername">Usuario</label>
+          <input type="text" id="gateUsername" name="username" class="input-dark" placeholder="Ej: Carapa" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="gatePassword">Contraseña</label>
+          <input type="password" id="gatePassword" name="password" class="input-dark" placeholder="••••••••" autocomplete="current-password" required />
+        </div>
+        <label class="remember-row">
+          <input type="checkbox" id="gateRemember" checked />
+          <span>Recordar sesión para siempre en este dispositivo</span>
+        </label>
+        <button type="submit" class="btn-primary big" id="gateLoginBtn" style="width:100%;">Entrar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL (oculta hasta iniciar sesión) -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="navbar" id="navbar">
+      <a href="#" class="brand" id="brandHome" aria-label="Inicio Buti Team">
+        <svg class="brand-icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="4" />
+          <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none" />
+        </svg>
+        <span>BUTI<span class="brand-accent">TEAM</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" role="tablist" aria-label="Navegación principal">
+        <div class="nav-pill" id="navPill" aria-hidden="true"></div>
+        <button class="nav-btn active" data-view="home" role="tab" aria-selected="true">Inicio</button>
+        <button class="nav-btn" data-view="games" role="tab" aria-selected="false">Juegos</button>
+        <button class="nav-btn" data-view="feed" role="tab" aria-selected="false">Modo Feed</button>
+        <button class="nav-btn" data-view="roulette" role="tab" aria-selected="false">Ruleta</button>
+        <button class="nav-btn" data-view="profiles" role="tab" aria-selected="false">Miembros</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn-secondary btn-icon" id="openAccountModal" aria-label="Mi cuenta">
+          <span id="accountNavIcon">👤</span>
+          <span class="btn-label" id="accountNavText">Perfil</span>
+        </button>
+        <button class="btn-add" id="openAddModal" aria-label="Añadir nuevo clip">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Añadir Clip</span>
+        </button>
+        <button class="menu-toggle" id="menuToggle" aria-label="Abrir menú" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="app">
+      <!-- Vista: Inicio -->
+      <section id="view-home" class="view active" role="tabpanel">
+        <div class="hero" id="heroBanner">
+          <div class="skeleton hero-skeleton"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <h2>Recién subidos</h2>
+            <button class="link-btn" data-go-view="games">Ver todos →</button>
+          </div>
+          <div class="carousel-wrapper">
+            <button class="carousel-arrow left" data-target="rowRecent" aria-label="Desplazar izquierda">‹</button>
+            <div class="carousel" id="rowRecent"></div>
+            <button class="carousel-arrow right" data-target="rowRecent" aria-label="Desplazar derecha">›</button>
+            <div class="carousel-fade left" aria-hidden="true"></div>
+            <div class="carousel-fade right" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <h2>Valorant — Destacados</h2>
+            <button class="link-btn" onclick="jumpToGame('Valorant')">Ir a Valorant →</button>
+          </div>
+          <div class="carousel-wrapper">
+            <button class="carousel-arrow left" data-target="rowValorant" aria-label="Desplazar izquierda">‹</button>
+            <div class="carousel" id="rowValorant"></div>
+            <button class="carousel-arrow right" data-target="rowValorant" aria-label="Desplazar derecha">›</button>
+            <div class="carousel-fade left" aria-hidden="true"></div>
+            <div class="carousel-fade right" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <h2>Momentos Bot Históricos</h2>
+          </div>
+          <div class="carousel-wrapper">
+            <button class="carousel-arrow left" data-target="rowFails" aria-label="Desplazar izquierda">‹</button>
+            <div class="carousel" id="rowFails"></div>
+            <button class="carousel-arrow right" data-target="rowFails" aria-label="Desplazar derecha">›</button>
+            <div class="carousel-fade left" aria-hidden="true"></div>
+            <div class="carousel-fade right" aria-hidden="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista: Juegos -->
+      <section id="view-games" class="view" role="tabpanel">
+        <div id="gamesCatalog">
+          <div class="toolbar">
+            <div>
+              <h2>Juegos del Buti Team</h2>
+              <p class="toolbar-sub" id="gamesCountLabel">31 juegos disponibles</p>
+            </div>
+            <div class="field-inline">
+              <label for="gameSortSelect">Ordenar juegos:</label>
+              <div class="select-wrap">
+                <select id="gameSortSelect" class="input-dark">
+                  <option value="default">Por defecto (Valorant 1º)</option>
+                  <option value="az">Alfabético (A → Z)</option>
+                  <option value="za">Alfabético (Z → A)</option>
+                  <option value="most">Más clips</option>
+                  <option value="least">Menos clips</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="games-grid-4" id="gamesSquares"></div>
+        </div>
+
+        <div id="gameDetail" style="display: none;">
+          <div class="game-banner" id="gameBanner">
+            <img id="gameBannerImg" class="game-banner-bg" src="" alt="" aria-hidden="true" />
+            <div class="game-banner-content">
+              <button id="backToGames" class="btn-secondary btn-back">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" />
+                </svg>
+                Volver a Juegos
+              </button>
+              <div class="game-banner-meta">
+                <h2 id="selectedGameTitle">Juego</h2>
+                <span class="pill-count" id="selectedGameCount">0 clips</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <p class="toolbar-sub">Explora y ordena los mejores momentos</p>
+            <div class="field-inline">
+              <label for="sortSelect">Ordenar clips:</label>
+              <div class="select-wrap">
+                <select id="sortSelect" class="input-dark">
+                  <option value="recent">Más recientes</option>
+                  <option value="oldest">Más antiguos</option>
+                  <option value="votes">Más votados</option>
+                  <option value="jugada">Más God</option>
+                  <option value="fail">Más Bot</option>
+                  <option value="comments">Más comentados</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="grid-clips" id="gamesGrid"></div>
+        </div>
+      </section>
+
+      <!-- Vista: Modo Feed -->
+      <section id="view-feed" class="view" role="tabpanel">
+        <div class="feed-stage">
+          <button id="feedPrev" class="feed-nav-btn prev" aria-label="Clip anterior">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+
+          <div class="feed-card" id="feedContainer"></div>
+
+          <button id="feedNext" class="feed-nav-btn next" aria-label="Siguiente clip">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="feed-footer">
+          <span class="feed-counter" id="feedCounter">0 / 0</span>
+          <span class="feed-hint">Usa ← → o desliza en móvil</span>
+        </div>
+        <div id="feedPreload" class="sr-only" aria-hidden="true"></div>
+      </section>
+
+      <!-- Vista: Ruleta -->
+      <section id="view-roulette" class="view" role="tabpanel">
+        <div class="roulette-wrapper">
+          <div class="roulette-box">
+            <div class="roulette-inner">
+              <span class="badge badge-soft">MODO ALEATORIO</span>
+              <h2>Ruleta del Buti Team</h2>
+              <p class="roulette-sub">Filtra si quieres y deja que el destino elija el próximo clip</p>
+              <div class="roulette-filters">
+                <div class="field-inline">
+                  <label for="rouletteGame">Juego:</label>
+                  <div class="select-wrap">
+                    <select id="rouletteGame" class="input-dark">
+                      <option value="ALL">Todos los juegos</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-inline">
+                  <label for="rouletteAuthor">Miembro:</label>
+                  <div class="select-wrap">
+                    <select id="rouletteAuthor" class="input-dark">
+                      <option value="ALL">Todos los miembros</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div id="rouletteResult" class="roulette-display">
+                <div class="roulette-placeholder">
+                  <span>🎲</span>
+                  <p>Pulsa el botón para lanzar un clip al azar</p>
+                </div>
+              </div>
+              <button id="spinBtn" class="btn-primary big btn-pulse">🎲 ¡Sorpréndeme!</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista: Miembros -->
+      <section id="view-profiles" class="view" role="tabpanel">
+        <div class="toolbar">
+          <div>
+            <h2>Miembros del Buti Team</h2>
+            <p class="toolbar-sub">Haz clic en cualquier miembro para ver sus clips</p>
+          </div>
+        </div>
+        <div class="grid-profiles" id="profilesGrid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span><strong>BUTI TEAM</strong> · Clip Hub</span>
+      <span>·</span>
+      <span id="footerYear">2026</span>
+    </footer>
+  </div>
+
+  <!-- Modal: Reproductor de Clip -->
+  <div id="playerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="playerModalTitle">
+    <div class="modal-content modal-lg">
+      <button class="close-btn" id="closePlayer" aria-label="Cerrar reproductor">✕</button>
+      <div id="playerContainer"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Añadir Clip -->
+  <div id="addModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal-content">
+      <button class="close-btn" id="closeAdd" aria-label="Cerrar modal">✕</button>
+      <h2 id="addModalTitle">Añadir nuevo clip</h2>
+      <p class="modal-sub" id="addModalSubtitle">Pega el enlace compartido de Google Drive o YouTube</p>
+      <form id="addClipForm" class="form-stack">
+        <div class="form-row">
+          <label for="clipTitle">Título:</label>
+          <input type="text" id="clipTitle" class="input-dark" placeholder="Ej: Ace en Ascent" required />
+        </div>
+        <!-- Solo visible para Admin: subir en nombre de otro -->
+        <div class="form-row" id="adminAuthorRow" style="display:none;">
+          <label for="clipAuthorAdmin">Subido por:</label>
+          <div class="select-wrap">
+            <select id="clipAuthorAdmin" class="input-dark"></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="clipSubject">¿De quién es?</label>
+          <div class="select-wrap">
+            <select id="clipSubject" class="input-dark" required></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="clipGame">Juego:</label>
+          <div class="select-wrap">
+            <select id="clipGame" class="input-dark" required></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="clipCategory">Categoría:</label>
+          <div class="select-wrap">
+            <select id="clipCategory" class="input-dark" required>
+              <option value="God">God</option>
+              <option value="Bot">Bot</option>
+              <option value="Muerte más absurda">Muerte más absurda</option>
+              <option value="Susto">Susto</option>
+              <option value="Clutch">Clutch</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="clipUrl">Enlace:</label>
+          <input type="url" id="clipUrl" class="input-dark" placeholder="https://drive.google.com/..." required />
+        </div>
+        <button type="submit" class="btn-primary btn-submit" id="saveClipBtn">
+          <span>Guardar Clip</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Editar Clip (solo Admin) -->
+  <div id="editModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-content">
+      <button class="close-btn" id="closeEdit" aria-label="Cerrar modal">✕</button>
+      <h2 id="editModalTitle">Editar clip (Admin)</h2>
+      <p class="modal-sub">Modifica cualquier dato del clip</p>
+      <form id="editClipForm" class="form-stack">
+        <input type="hidden" id="editClipId" />
+        <div class="form-row">
+          <label for="editTitle">Título:</label>
+          <input type="text" id="editTitle" class="input-dark" required />
+        </div>
+        <div class="form-row">
+          <label for="editAuthor">Subido por:</label>
+          <div class="select-wrap">
+            <select id="editAuthor" class="input-dark" required></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="editSubject">¿De quién es?</label>
+          <div class="select-wrap">
+            <select id="editSubject" class="input-dark" required></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="editGame">Juego:</label>
+          <div class="select-wrap">
+            <select id="editGame" class="input-dark" required></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="editCategory">Categoría:</label>
+          <div class="select-wrap">
+            <select id="editCategory" class="input-dark" required>
+              <option value="God">God</option>
+              <option value="Bot">Bot</option>
+              <option value="Muerte más absurda">Muerte más absurda</option>
+              <option value="Susto">Susto</option>
+              <option value="Clutch">Clutch</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="editUrl">Enlace:</label>
+          <input type="url" id="editUrl" class="input-dark" required />
+        </div>
+        <button type="submit" class="btn-primary btn-submit" id="saveEditBtn">Guardar cambios</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Perfil de Cuenta -->
+  <div id="accountModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+    <div class="modal-content">
+      <button class="close-btn" id="closeAccount" aria-label="Cerrar">✕</button>
+      <h2 id="accountModalTitle">Tu cuenta</h2>
+      <p class="modal-sub" id="accountModalSub">Sesión activa en Buti Team</p>
+      <div id="myProfileCard" class="my-profile-box" style="margin-top:16px;"></div>
+      <div class="account-actions">
+        <button id="viewMyClipsBtn" class="btn-primary" style="flex:1;">🎬 Ver mis clips</button>
+        <button id="logoutBtn" class="btn-secondary">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Clips de un miembro -->
+  <div id="memberClipsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="memberModalTitle">
+    <div class="modal-content modal-lg">
+      <button class="close-btn" id="closeMemberModal" aria-label="Cerrar">✕</button>
+      <div id="memberModalHeader"></div>
+      <div class="grid-clips" id="memberModalGrid" style="margin-top: 18px;"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmación -->
+  <div id="confirmModal" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-content modal-sm">
+      <h3 id="confirmTitle">¿Confirmar acción?</h3>
+      <p id="confirmMessage" class="modal-sub" style="margin: 10px 0 20px;">Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <button class="btn-secondary" id="confirmCancel">Cancelar</button>
+        <button class="btn-add" id="confirmOk">Borrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Toasts -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
