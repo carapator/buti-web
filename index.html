@@ -337,20 +337,20 @@
         </div>
         <div class="form-row">
           <label for="clipGame">Juego:</label>
-          <div class="select-wrap">
-            <select id="clipGame" class="input-dark" required></select>
+          <div class="select-new-wrap">
+            <div class="select-wrap">
+              <select id="clipGame" class="input-dark" required></select>
+            </div>
+            <input type="text" id="clipGameNew" class="input-dark hidden" placeholder="Nombre del nuevo juego" />
           </div>
         </div>
         <div class="form-row">
           <label for="clipCategory">Categoría:</label>
-          <div class="select-wrap">
-            <select id="clipCategory" class="input-dark" required>
-              <option value="God">God</option>
-              <option value="Bot">Bot</option>
-              <option value="Muerte más absurda">Muerte más absurda</option>
-              <option value="Susto">Susto</option>
-              <option value="Clutch">Clutch</option>
-            </select>
+          <div class="select-new-wrap">
+            <div class="select-wrap">
+              <select id="clipCategory" class="input-dark" required></select>
+            </div>
+            <input type="text" id="clipCategoryNew" class="input-dark hidden" placeholder="Nombre de la nueva categoría" />
           </div>
         </div>
         <div class="form-row">
@@ -388,20 +388,20 @@
         </div>
         <div class="form-row">
           <label for="editGame">Juego:</label>
-          <div class="select-wrap">
-            <select id="editGame" class="input-dark" required></select>
+          <div class="select-new-wrap">
+            <div class="select-wrap">
+              <select id="editGame" class="input-dark" required></select>
+            </div>
+            <input type="text" id="editGameNew" class="input-dark hidden" placeholder="Nombre del nuevo juego" />
           </div>
         </div>
         <div class="form-row">
           <label for="editCategory">Categoría:</label>
-          <div class="select-wrap">
-            <select id="editCategory" class="input-dark" required>
-              <option value="God">God</option>
-              <option value="Bot">Bot</option>
-              <option value="Muerte más absurda">Muerte más absurda</option>
-              <option value="Susto">Susto</option>
-              <option value="Clutch">Clutch</option>
-            </select>
+          <div class="select-new-wrap">
+            <div class="select-wrap">
+              <select id="editCategory" class="input-dark" required></select>
+            </div>
+            <input type="text" id="editCategoryNew" class="input-dark hidden" placeholder="Nombre de la nueva categoría" />
           </div>
         </div>
         <div class="form-row">
@@ -409,6 +409,19 @@
           <input type="url" id="editUrl" class="input-dark" required />
         </div>
         <button type="submit" class="btn-primary" id="saveEditBtn">Guardar cambios</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Añadir Juego -->
+  <div id="addGameModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="addGameModalTitle">
+    <div class="modal-content modal-sm">
+      <button class="close-btn" id="closeAddGame" aria-label="Cerrar">✕</button>
+      <h2 id="addGameModalTitle">Añadir nuevo juego</h2>
+      <p class="modal-sub">Estará disponible para todos los clips del Buti Team</p>
+      <form id="addGameForm" class="form-stack">
+        <input type="text" id="newGameNameInput" class="input-dark" placeholder="Ej: Deadlock" required />
+        <button type="submit" class="btn-primary" id="saveGameBtn">Guardar Juego</button>
       </form>
     </div>
   </div>
