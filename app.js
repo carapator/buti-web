@@ -34,7 +34,7 @@ const GAMES = [
 const MEMBER_IMAGES = {
   'Carapa': 'img/miembros/carapa.JPG',
   'Covenan': 'img/miembros/covenan.JPG',
-  'Mabalo': 'img/miembros/mabalo.JPG',
+  'Mabalo': 'img/miembros/mabalo.jpg',
   'Razorremera': 'img/miembros/javi.JPG',
   'Marta': '',
   'Yate': 'img/miembros/yate.jpg',
