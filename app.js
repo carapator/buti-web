@@ -77,7 +77,8 @@ const GAME_IMAGES = {
   'Big Walk': 'img/juegos/bigWalk.webp',
   'Battlefield 6': 'img/juegos/btf6.webp',
   'Backrooms Together': 'img/juegos/backrooms2gether.webp',
-  'Arc Raiders': 'img/juegos/arcRaiders.webp'
+  'Arc Raiders': 'img/juegos/arcRaiders.webp',
+  'Sea Of Thieves': 'img/juegos/sot.webp'
 };
 
 // === ESTADO ===
