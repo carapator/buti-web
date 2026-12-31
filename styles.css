@@ -302,7 +302,7 @@ h1, h2, h3, h4, .brand { font-family: var(--font-display); letter-spacing: -0.02
 /* =========================================
    4. BOTONES E INPUTS
    ========================================= */
-button, .clip-card, .game-square, .profile-card, .chip {
+button, .clip-card, .game-square, .game-add-card, .profile-card, .chip {
   touch-action: manipulation;
   user-select: none;
 }
@@ -357,6 +357,13 @@ button, .clip-card, .game-square, .profile-card, .chip {
 .link-btn { background: transparent; border: none; color: var(--muted); font-weight: 600; font-size: 0.88rem; cursor: pointer; min-height: 36px; padding: 0 4px; }
 .link-btn:hover { color: var(--accent); }
 
+.select-new-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
 .select-wrap { position: relative; display: inline-flex; width: 100%; }
 .select-wrap::after {
   content: '';
@@ -391,8 +398,8 @@ select.input-dark { padding-right: 36px; cursor: pointer; }
 .field-inline label { font-size: 0.88rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .field-inline .select-wrap { width: auto; }
 
-.form-row { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 12px; }
-.form-row label { font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); text-align: right; }
+.form-row { display: grid; grid-template-columns: 112px 1fr; align-items: start; gap: 12px; }
+.form-row label { font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); text-align: right; padding-top: 11px; }
 
 /* =========================================
    5. LAYOUT Y HERO
@@ -521,6 +528,31 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
 .game-square:hover { transform: translateY(-4px); border-color: var(--accent); }
 .game-square:active { transform: scale(0.97); }
 .game-square:hover .game-square-bg { opacity: 0.78; transform: scale(1.06); }
+
+/* Tarjeta "+" para añadir nuevo juego */
+.game-add-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px dashed var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  border-radius: var(--r-lg);
+  aspect-ratio: 16 / 10;
+  cursor: pointer;
+  transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast), transform var(--t-fast);
+}
+.game-add-card:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+  transform: translateY(-3px);
+}
+.game-add-card:active { transform: scale(0.97); }
+.game-add-plus { font-size: 2.2rem; line-height: 1; font-weight: 400; }
+.game-add-label { font-size: 0.85rem; font-weight: 600; }
 
 .game-banner { position: relative; overflow: hidden; border-radius: var(--r-lg); border: 1px solid var(--border); margin-bottom: 20px; min-height: 150px; background: linear-gradient(125deg, #1b1017, #111520); display: flex; align-items: flex-end; }
 .game-banner-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
@@ -659,7 +691,6 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
 }
 
 @media (max-width: 780px) {
-  /* Fix login móvil: que siempre se vea y se pueda hacer scroll al botón de invitado */
   .auth-gate {
     align-items: flex-start;
     padding-top: calc(20px + env(safe-area-inset-top));
@@ -671,7 +702,6 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
     margin: auto 0;
   }
 
-  /* Bottom Nav activa y navbar compacta */
   .bottom-nav { display: grid; }
   .nav-links, .menu-toggle { display: none !important; }
 
@@ -693,11 +723,8 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   main {
     padding: 14px 12px calc(var(--bottom-nav-h) + 28px + env(safe-area-inset-bottom));
   }
-  .site-footer {
-    display: none;
-  }
+  .site-footer { display: none; }
 
-  /* Hero compacto */
   .hero { min-height: 250px; border-radius: var(--r-lg); margin-bottom: 24px; }
   .hero-skeleton { height: 250px; }
   .hero-content { padding: 20px; }
@@ -706,7 +733,6 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   .hero-actions { flex-direction: row; gap: 10px; }
   .hero-actions button { flex: 1; font-size: 0.88rem; padding: 10px 12px; }
 
-  /* Carruseles con peek de la siguiente tarjeta */
   .section-block { margin-bottom: 24px; }
   .section-header h2 { font-size: 1.15rem; }
   .carousel {
@@ -718,25 +744,25 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   .carousel-fade { width: 32px; }
   .clip-card:hover { transform: none; box-shadow: none; }
 
-  /* Juegos a 2 columnas en móvil */
   .games-grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .game-square { border-radius: var(--r-md); }
   .game-square-content { padding: 10px; flex-direction: column; align-items: flex-start; gap: 4px; }
   .game-square h3 { font-size: 0.92rem; }
   .pill-count { font-size: 0.68rem; padding: 2px 7px; }
+  .game-add-card { border-radius: var(--r-md); }
+  .game-add-plus { font-size: 1.8rem; }
+  .game-add-label { font-size: 0.78rem; }
 
   .game-banner { min-height: 120px; margin-bottom: 16px; }
   .game-banner-content { padding: 16px; gap: 10px; }
   .back-label-desktop { display: none; }
   .back-label-mobile { display: inline; }
 
-  /* Toolbar en columna */
   .toolbar { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; }
   .toolbar h2 { font-size: 1.35rem; }
   .field-inline { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; }
   .field-inline .select-wrap { width: 100%; }
 
-  /* Tarjetas horizontales en detalle de juego y modal de miembro */
   .grid-clips-mobile-row { grid-template-columns: 1fr; gap: 10px; }
   .grid-clips-mobile-row .clip-card { flex-direction: row; align-items: stretch; min-height: 92px; }
   .grid-clips-mobile-row .clip-thumb { width: 42%; max-width: 165px; aspect-ratio: 16 / 9; height: auto; }
@@ -745,7 +771,6 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   .grid-clips-mobile-row .clip-body { padding: 10px 12px; gap: 6px; }
   .grid-clips-mobile-row .clip-title { font-size: 0.9rem; }
 
-  /* Feed móvil */
   .feed-stage { position: relative; gap: 0; min-height: auto; }
   .feed-card { border-radius: var(--r-lg); }
   .feed-overlay-info { padding: 14px 16px; flex-direction: column; align-items: stretch; gap: 10px; }
@@ -765,7 +790,6 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   .feed-hint-desktop { display: none; }
   .feed-hint-mobile { display: inline; }
 
-  /* Ruleta móvil */
   .roulette-wrapper { padding: 4px 0; }
   .roulette-inner { padding: 24px 16px; }
   .roulette-inner h2 { font-size: 1.45rem; }
@@ -773,14 +797,12 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
   .roulette-display { min-height: 120px; padding: 16px; }
   #spinBtn { width: 100%; }
 
-  /* Miembros móvil */
   .grid-profiles { grid-template-columns: 1fr; gap: 12px; }
   .profile-card { padding: 16px; gap: 14px; }
   .avatar-lg { width: 62px; height: 62px; font-size: 1.25rem; }
   .profile-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .stat-pill { text-align: center; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Toast sobre la bottom nav */
   .toast-container {
     left: 12px;
     right: 12px;
@@ -791,9 +813,8 @@ main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px; }
 @media (max-width: 560px) {
   .auth-card { padding: 24px 20px; border-radius: var(--r-lg); }
   .form-row { grid-template-columns: 1fr; gap: 5px; }
-  .form-row label { text-align: left; }
+  .form-row label { text-align: left; padding-top: 0; }
 
-  /* Modales como bottom-sheet */
   .modal {
     align-items: flex-end;
     padding: 0;
