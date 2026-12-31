@@ -43,7 +43,7 @@ const GAMES = [
   'Pico Park', 'PEAK', 'Minecraft', 'Mimic Party', 'Mimesis', 'Mecha Chameleon', 'Mage arena',
   'Lethal company', 'Grounded', 'Golf It', 'Garry´s Mod', 'Fortnite', 'Fears to fathom',
   'Escape the backrooms', 'Dark and Darker', 'CS2', 'Chained together', 'Bombanana',
-  'Bogos Binted', 'Big Walk', 'Battlefield 6', 'Backrooms Together', 'Arc Raiders'
+  'Bogos Binted', 'Big Walk', 'Battlefield 6', 'Backrooms Together', 'Arc Raiders', 'Sea of thieves'
 ];
 
 const GAME_IMAGES = {
