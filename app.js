@@ -10,12 +10,16 @@ const ADMIN_USERS = ['Carapa'];
 const AUTH_DOMAIN = '@butiteam.local';
 const REMEMBER_KEY = 'buti_remember_user';
 const GUEST_KEY = 'buti_guest_mode';
+const OTHERS_LABEL = 'Otros';
 
 const MEMBERS = [
   'Carapa', 'Covenan', 'Mabalo', 'Razorremera',
   'Marta', 'Yate', 'Flowkinga',
   'Moguissss', 'Eric', 'Samu', 'Mochibenson'
 ];
+
+// Opciones para "¿De quién es?" y filtros (incluye "Otros" para gente externa o varios miembros)
+const SUBJECT_OPTIONS = [...MEMBERS, OTHERS_LABEL];
 
 const MEMBER_IMAGES = {
   'Carapa': 'img/miembros/carapa.JPG',
@@ -110,6 +114,9 @@ function getCategoryClass(cat) {
 }
 
 function getAvatarHTML(name, sizeClass = 'avatar-sm') {
+  if (name === OTHERS_LABEL) {
+    return `<span class="avatar ${sizeClass} avatar-fallback avatar-others" aria-hidden="true">👥</span>`;
+  }
   const src = MEMBER_IMAGES[name];
   const initials = (name || '?').slice(0, 2).toUpperCase();
   if (src) return `<img src="${src}" alt="${name}" class="avatar ${sizeClass}" loading="lazy" decoding="async" />`;
@@ -312,8 +319,8 @@ function renderGames() {
 
     if (mode === 'az') list.sort((a, b) => a.name.localeCompare(b.name));
     else if (mode === 'za') list.sort((a, b) => b.name.localeCompare(a.name));
-    else if (mode === 'most') list.sort((a, b) => b.count - a.count);
-    else if (mode === 'least') list.sort((a, b) => a.count - b.count);
+    else if (mode === 'least') list.sort((a, b) => a.count - b.count || a.name.localeCompare(b.name));
+    else list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
     $('gamesSquares').innerHTML = list.map(g => `
       <div class="game-square" onclick="openGame(decodeURIComponent('${encodeURIComponent(g.name)}'))" tabindex="0" role="button">
@@ -683,12 +690,14 @@ function init() {
   $('footerYear').textContent = new Date().getFullYear();
 
   const membersOpts = MEMBERS.map(m => `<option>${m}</option>`).join('');
+  const subjectOpts = SUBJECT_OPTIONS.map(m => `<option value="${m}">${m === OTHERS_LABEL ? 'Otros (fuera del equipo / varios)' : m}</option>`).join('');
   const gamesOpts = GAMES.map(g => `<option>${g}</option>`).join('');
 
-  ['clipAuthorAdmin', 'clipSubject', 'editAuthor', 'editSubject'].forEach(id => { $(id).innerHTML = membersOpts; });
+  ['clipAuthorAdmin', 'editAuthor'].forEach(id => { $(id).innerHTML = membersOpts; });
+  ['clipSubject', 'editSubject'].forEach(id => { $(id).innerHTML = subjectOpts; });
   ['clipGame', 'editGame'].forEach(id => { $(id).innerHTML = gamesOpts; });
   $('rouletteGame').innerHTML += gamesOpts;
-  $('rouletteAuthor').innerHTML += membersOpts;
+  $('rouletteAuthor').innerHTML += subjectOpts;
 
   // Login usuario
   $('gateLoginForm').addEventListener('submit', async (e) => {
