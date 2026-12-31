@@ -11,6 +11,9 @@ const AUTH_DOMAIN = '@butiteam.local';
 const REMEMBER_KEY = 'buti_remember_user';
 const GUEST_KEY = 'buti_guest_mode';
 const OTHERS_LABEL = 'Otros';
+const NEW_OPTION_VALUE = '__NEW__';
+
+const BASE_CATEGORIES = ['God', 'Bot', 'Muerte más absurda', 'Susto', 'Clutch'];
 
 const MEMBERS = [
   'Carapa', 'Covenan', 'Mabalo', 'Razorremera',
@@ -24,7 +27,7 @@ const SUBJECT_OPTIONS = [...MEMBERS, OTHERS_LABEL];
 const MEMBER_IMAGES = {
   'Carapa': 'img/miembros/carapa.JPG',
   'Covenan': 'img/miembros/covenan.JPG',
-  'Mabalo': 'img/miembros/mabalo.jpg',
+  'Mabalo': 'img/miembros/mabalo.JPG',
   'Razorremera': 'img/miembros/javi.JPG',
   'Marta': '',
   'Yate': 'img/miembros/yate.jpg',
@@ -81,6 +84,8 @@ const GAME_IMAGES = {
 const state = {
   clips: [],
   commentsByClip: {},
+  customGames: [],
+  customCategories: [],
   selectedGame: null,
   feedIndex: 0,
   user: null,
@@ -169,6 +174,61 @@ function memberStats(name) {
   };
 }
 
+function getAllGames() {
+  return [...new Set([...GAMES, ...state.customGames])];
+}
+
+function getAllCategories() {
+  return [...new Set([...BASE_CATEGORIES, ...state.customCategories])];
+}
+
+function populateDynamicSelects() {
+  const allGames = getAllGames();
+  const allCats = getAllCategories();
+
+  const gameOpts = allGames.map(g => `<option value="${g}">${g}</option>`).join('');
+  const gameOptsWithNew = gameOpts + (state.isGuest ? '' : `<option value="${NEW_OPTION_VALUE}">➕ Nuevo...</option>`);
+  const catOpts = allCats.map(c => `<option value="${c}">${c}</option>`).join('');
+  const catOptsWithNew = catOpts + (state.isGuest ? '' : `<option value="${NEW_OPTION_VALUE}">➕ Nuevo...</option>`);
+
+  if ($('clipGame')) $('clipGame').innerHTML = gameOptsWithNew;
+  if ($('editGame')) $('editGame').innerHTML = gameOptsWithNew;
+  if ($('clipCategory')) $('clipCategory').innerHTML = catOptsWithNew;
+  if ($('editCategory')) $('editCategory').innerHTML = catOptsWithNew;
+
+  if ($('rouletteGame')) {
+    const prev = $('rouletteGame').value;
+    $('rouletteGame').innerHTML = `<option value="ALL">Todos los juegos</option>` + gameOpts;
+    if (prev && [...$('rouletteGame').options].some(o => o.value === prev)) $('rouletteGame').value = prev;
+  }
+}
+
+async function ensureCustomGame(name) {
+  const clean = name.trim();
+  if (!clean) return null;
+  const exists = getAllGames().find(g => g.toLowerCase() === clean.toLowerCase());
+  if (exists) return exists;
+  const { error } = await db.from('custom_games').insert([{ name: clean, created_by: state.user }]);
+  if (!error) {
+    state.customGames.push(clean);
+    populateDynamicSelects();
+  }
+  return clean;
+}
+
+async function ensureCustomCategory(name) {
+  const clean = name.trim();
+  if (!clean) return null;
+  const exists = getAllCategories().find(c => c.toLowerCase() === clean.toLowerCase());
+  if (exists) return exists;
+  const { error } = await db.from('custom_categories').insert([{ name: clean, created_by: state.user }]);
+  if (!error) {
+    state.customCategories.push(clean);
+    populateDynamicSelects();
+  }
+  return clean;
+}
+
 // === DATOS ===
 async function loadData() {
   if (!state.user && !state.isGuest) return;
@@ -186,12 +246,21 @@ async function loadData() {
     return;
   }
 
-  const { data: commentsData } = await db.from('comments').select('*').order('created_at', { ascending: true });
+  const [{ data: commentsData }, { data: cgData }, { data: ccData }] = await Promise.all([
+    db.from('comments').select('*').order('created_at', { ascending: true }),
+    db.from('custom_games').select('name'),
+    db.from('custom_categories').select('name')
+  ]);
+
   state.clips = clipsData || [];
   state.commentsByClip = {};
   (commentsData || []).forEach(c => {
     (state.commentsByClip[c.clip_id] ||= []).push(c);
   });
+
+  state.customGames = (cgData || []).map(x => x.name);
+  state.customCategories = (ccData || []).map(x => x.name);
+  populateDynamicSelects();
 
   renderAll();
 }
@@ -309,18 +378,26 @@ function renderHome() {
 function renderGames() {
   const catalog = $('gamesCatalog');
   const detail = $('gameDetail');
-  $('gamesCountLabel').textContent = `${GAMES.length} juegos en la biblioteca`;
+  const allGames = getAllGames();
+  $('gamesCountLabel').textContent = `${allGames.length} juegos en la biblioteca`;
 
   if (!state.selectedGame) {
     catalog.style.display = 'block';
     detail.style.display = 'none';
     const mode = $('gameSortSelect').value;
-    const list = GAMES.map(name => ({ name, count: state.clips.filter(c => c.game === name).length }));
+    const list = allGames.map(name => ({ name, count: state.clips.filter(c => c.game === name).length }));
 
     if (mode === 'az') list.sort((a, b) => a.name.localeCompare(b.name));
     else if (mode === 'za') list.sort((a, b) => b.name.localeCompare(a.name));
     else if (mode === 'least') list.sort((a, b) => a.count - b.count || a.name.localeCompare(b.name));
     else list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+    const addCardHTML = state.isGuest ? '' : `
+      <button type="button" class="game-add-card" onclick="openAddGameModal()" aria-label="Añadir nuevo juego">
+        <span class="game-add-plus">+</span>
+        <span class="game-add-label">Añadir juego</span>
+      </button>
+    `;
 
     $('gamesSquares').innerHTML = list.map(g => `
       <div class="game-square" onclick="openGame(decodeURIComponent('${encodeURIComponent(g.name)}'))" tabindex="0" role="button">
@@ -331,7 +408,7 @@ function renderGames() {
           <span class="pill-count">${g.count} ${g.count === 1 ? 'clip' : 'clips'}</span>
         </div>
       </div>
-    `).join('');
+    `).join('') + addCardHTML;
     return;
   }
 
@@ -462,18 +539,21 @@ function updateMyProfileCard() {
   `;
 }
 
-// === MODALES DE CLIPS ===
+// === MODALES DE CLIPS Y JUEGOS ===
 window.openAddClipModal = () => {
-  if (state.isGuest) {
-    showToast('Los invitados no pueden añadir clips', 'info');
-    return;
-  }
+  if (state.isGuest) return showToast('Los invitados no pueden añadir clips', 'info');
   $('adminAuthorRow').style.display = state.isAdmin ? 'grid' : 'none';
   if (state.isAdmin) $('clipAuthorAdmin').value = state.user;
   $('addModalSubtitle').textContent = state.isAdmin
     ? 'Modo Admin: puedes subir el clip con el nombre de cualquier miembro'
     : `Subiendo como ${state.user}`;
   $('addModal').classList.remove('hidden');
+};
+
+window.openAddGameModal = () => {
+  if (state.isGuest) return showToast('Los invitados no pueden añadir juegos', 'info');
+  $('addGameModal').classList.remove('hidden');
+  setTimeout(() => $('newGameNameInput')?.focus(), 100);
 };
 
 window.openEditClip = (id) => {
@@ -484,7 +564,13 @@ window.openEditClip = (id) => {
   $('editAuthor').value = c.author;
   $('editSubject').value = c.subject || c.author;
   $('editGame').value = c.game;
+  $('editGameNew').classList.add('hidden');
+  $('editGameNew').required = false;
+  $('editGameNew').value = '';
   $('editCategory').value = c.category;
+  $('editCategoryNew').classList.add('hidden');
+  $('editCategoryNew').required = false;
+  $('editCategoryNew').value = '';
   $('editUrl').value = c.url;
   closePlayerModal();
   $('editModal').classList.remove('hidden');
@@ -691,13 +777,29 @@ function init() {
 
   const membersOpts = MEMBERS.map(m => `<option>${m}</option>`).join('');
   const subjectOpts = SUBJECT_OPTIONS.map(m => `<option value="${m}">${m === OTHERS_LABEL ? 'Otros (fuera del equipo / varios)' : m}</option>`).join('');
-  const gamesOpts = GAMES.map(g => `<option>${g}</option>`).join('');
 
   ['clipAuthorAdmin', 'editAuthor'].forEach(id => { $(id).innerHTML = membersOpts; });
   ['clipSubject', 'editSubject'].forEach(id => { $(id).innerHTML = subjectOpts; });
-  ['clipGame', 'editGame'].forEach(id => { $(id).innerHTML = gamesOpts; });
-  $('rouletteGame').innerHTML += gamesOpts;
   $('rouletteAuthor').innerHTML += subjectOpts;
+  populateDynamicSelects();
+
+  // Mostrar/ocultar campo de texto cuando se elige "➕ Nuevo..."
+  const bindNewToggle = (selectId, inputId) => {
+    const sel = $(selectId);
+    const inp = $(inputId);
+    if (!sel || !inp) return;
+    sel.addEventListener('change', () => {
+      const isNew = sel.value === NEW_OPTION_VALUE;
+      inp.classList.toggle('hidden', !isNew);
+      inp.required = isNew;
+      if (isNew) inp.focus();
+      else inp.value = '';
+    });
+  };
+  bindNewToggle('clipGame', 'clipGameNew');
+  bindNewToggle('clipCategory', 'clipCategoryNew');
+  bindNewToggle('editGame', 'editGameNew');
+  bindNewToggle('editCategory', 'editCategoryNew');
 
   // Login usuario
   $('gateLoginForm').addEventListener('submit', async (e) => {
@@ -734,7 +836,7 @@ function init() {
     showToast('Has entrado como Invitado (solo lectura)', 'info');
   });
 
-  // Navbar y vistas (desktop + bottom nav móvil)
+  // Navbar y vistas
   window.addEventListener('scroll', () => $('navbar').classList.toggle('scrolled', window.scrollY > 12), { passive: true });
   window.addEventListener('resize', updateNavPill);
   $('brandHome').addEventListener('click', (e) => { e.preventDefault(); switchView('home'); });
@@ -793,7 +895,6 @@ function init() {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') changeFeed(-1);
   });
 
-  // Scroll automático del input cuando aparece el teclado virtual en móvil
   document.addEventListener('focusin', (e) => {
     if (isMobileViewport() && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
       setTimeout(() => e.target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 260);
@@ -844,6 +945,7 @@ function init() {
   $('openAccountModal').addEventListener('click', () => $('accountModal').classList.remove('hidden'));
   bindClose('addModal', 'closeAdd');
   bindClose('editModal', 'closeEdit');
+  bindClose('addGameModal', 'closeAddGame');
   bindClose('playerModal', 'closePlayer');
   bindClose('accountModal', 'closeAccount');
   bindClose('memberClipsModal', 'closeMemberModal');
@@ -868,6 +970,22 @@ function init() {
     if (state.onConfirm) { await state.onConfirm(); state.onConfirm = null; }
   });
 
+  // Guardar nuevo juego desde el botón "+"
+  $('addGameForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.isGuest) return;
+    const raw = $('newGameNameInput').value.trim();
+    if (!raw) return;
+    const btn = $('saveGameBtn');
+    btn.disabled = true;
+    await ensureCustomGame(raw);
+    btn.disabled = false;
+    e.target.reset();
+    $('addGameModal').classList.add('hidden');
+    showToast(`Juego "${raw}" añadido`, 'success');
+    renderGames();
+  });
+
   // Guardar nuevo clip
   $('addClipForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -876,12 +994,19 @@ function init() {
     btn.disabled = true;
     btn.innerHTML = `<span class="spinner"></span> Guardando...`;
 
+    const selectedGame = $('clipGame').value === NEW_OPTION_VALUE
+      ? await ensureCustomGame($('clipGameNew').value)
+      : $('clipGame').value;
+    const selectedCat = $('clipCategory').value === NEW_OPTION_VALUE
+      ? await ensureCustomCategory($('clipCategoryNew').value)
+      : $('clipCategory').value;
+
     const newClip = {
       title: $('clipTitle').value.trim(),
       author: state.isAdmin ? $('clipAuthorAdmin').value : state.user,
       subject: $('clipSubject').value,
-      game: $('clipGame').value,
-      category: $('clipCategory').value,
+      game: selectedGame,
+      category: selectedCat,
       url: $('clipUrl').value.trim()
     };
     const { error } = await db.from('clips').insert([newClip]);
@@ -890,6 +1015,10 @@ function init() {
 
     if (!error) {
       e.target.reset();
+      $('clipGameNew').classList.add('hidden');
+      $('clipGameNew').required = false;
+      $('clipCategoryNew').classList.add('hidden');
+      $('clipCategoryNew').required = false;
       $('addModal').classList.add('hidden');
       showToast('¡Clip añadido!', 'success');
       await loadData();
@@ -906,12 +1035,19 @@ function init() {
     btn.disabled = true;
     btn.innerHTML = `<span class="spinner"></span> Guardando...`;
 
+    const selectedGame = $('editGame').value === NEW_OPTION_VALUE
+      ? await ensureCustomGame($('editGameNew').value)
+      : $('editGame').value;
+    const selectedCat = $('editCategory').value === NEW_OPTION_VALUE
+      ? await ensureCustomCategory($('editCategoryNew').value)
+      : $('editCategory').value;
+
     const updates = {
       title: $('editTitle').value.trim(),
       author: $('editAuthor').value,
       subject: $('editSubject').value,
-      game: $('editGame').value,
-      category: $('editCategory').value,
+      game: selectedGame,
+      category: selectedCat,
       url: $('editUrl').value.trim()
     };
     const { error } = await db.from('clips').update(updates).eq('id', $('editClipId').value);
